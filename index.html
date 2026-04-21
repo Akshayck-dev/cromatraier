@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CROMA Tailors - Professional Measurement System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- SIDEBAR -->
+        <aside>
+            <div class="sidebar-header">
+                <h1>CROMA TAILORS</h1>
+            </div>
+            <nav id="sidebarNav">
+                <div class="nav-item active" data-tab="dashboard">📊 Dashboard</div>
+                <div class="nav-item" data-tab="new-order">✂️ New Order</div>
+                <div class="nav-item" data-tab="orders">📜 Order History</div>
+                <div class="nav-item" data-tab="customers">👥 Customers</div>
+                <div class="nav-item" data-tab="settings">⚙️ Settings</div>
+            </nav>
+        </aside>
+
+        <!-- MAIN -->
+        <main>
+            <!-- DASHBOARD TAB -->
+            <section id="tab-dashboard" class="tab-content active">
+                <div class="card-title">Dashboard Overview</div>
+                <div class="card fade-in">
+                    <h3>Total Revenue</h3>
+                    <p id="totalRevenue">₹ 0</p>
+                </div>
+
+                <div class="card fade-in" style="margin-top: 20px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3 style="margin: 0;">Revenue Trend (Last 7 Days)</h3>
+                        <div style="display: flex; gap: 10px;">
+                            <button class="secondary" onclick="exportCSV('customers')" style="height: 32px; padding: 0 10px; font-size: 11px;">Export Customers</button>
+                            <button class="secondary" onclick="exportCSV('orders')" style="height: 32px; padding: 0 10px; font-size: 11px;">Export Orders</button>
+                        </div>
+                    </div>
+                    <div style="height: 300px;">
+                        <canvas id="revenueChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid" style="margin-top: 24px;">
+                    <div class="stat-card">
+                        <h3>Total Orders</h3>
+                        <div class="stat-val" id="stat-total-orders">0</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Today's Deliveries</h3>
+                        <div class="stat-val" id="stat-today-deliveries">0</div>
+                    </div>
+                    <div class="stat-card" style="border-color: #ef4444;">
+                        <h3 style="color: #ef4444;">⚠️ Overdue</h3>
+                        <div class="stat-val" id="stat-overdue-orders" style="color: #ef4444;">0</div>
+                    </div>
+                </div>
+
+                <div id="overdueAlerts" style="margin-top: 24px;">
+                    <!-- Overdue alerts will be injected here -->
+                </div>
+
+                <div class="card" style="margin-top: 24px;">
+                    <div class="card-title">Delivery Schedule</div>
+                    <div class="row">
+                        <div class="field" style="max-width: 220px;">
+                            <label>Filter by Date</label>
+                            <input type="date" id="deliveryFilter" onchange="loadDeliveries()">
+                        </div>
+                    </div>
+                    <div id="deliveryList" class="delivery-grid">
+                        <!-- Items injected here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- NEW ORDER TAB -->
+            <section id="tab-new-order" class="tab-content">
+                <div class="card">
+                    <div class="card-title">Bill Details</div>
+                    <div class="row">
+                        <div class="field">
+                            <label>Bill Number (Manual/Auto)</label>
+                            <input type="text" id="billNumber" placeholder="e.g. CRM-101">
+                        </div>
+                        <div class="field">
+                            <label>Order Date</label>
+                            <input type="date" id="givenDate">
+                        </div>
+                        <div class="field">
+                            <label>Delivery Date</label>
+                            <input type="date" id="deliveryDate">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Customer Info</div>
+                    <div class="row">
+                        <div class="field">
+                            <label>Phone Number</label>
+                            <input type="text" id="phone" placeholder="Search or Enter New">
+                        </div>
+                        <div class="field" style="flex: 2;">
+                            <label>Customer Name</label>
+                            <input type="text" id="name" placeholder="Full Name">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="card-title">Order Items</div>
+                    <div class="row">
+                        <div class="field">
+                            <label>Item Type</label>
+                            <select id="itemType">
+                                <option value="Shirt">Shirt</option>
+                                <option value="Pant">Pant</option>
+                                <option value="Suit">Suit</option>
+                            </select>
+                        </div>
+                        <div class="field" style="flex: 0.5;">
+                            <label>Qty</label>
+                            <input type="number" id="qty" value="1">
+                        </div>
+                        <div class="field" style="flex: 1;">
+                            <label>Price</label>
+                            <input type="number" id="price" value="0">
+                        </div>
+                        <style>
+                            .btn-add {
+                                height: 38px;
+                                padding: 0 20px;
+                                border-radius: 6px;
+                                background: #f8f9fa;
+                                border: 1px solid #ddd;
+                                cursor: pointer;
+                                font-weight: 500;
+                            }
+                            .btn-add:hover { background: #eee; }
+                        </style>
+                        <div class="field" style="flex: 0; min-width: 80px;">
+                            <label>&nbsp;</label>
+                            <button class="btn-add" onclick="addItem()">Add</button>
+                        </div>
+                    </div>
+
+                    <table id="orderTable">
+                        <thead>
+                            <tr>
+                                <th>Item</th>
+                                <th>Qty</th>
+                                <th>Price</th>
+                                <th>Total</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="orderItemsBody"></tbody>
+                    </table>
+
+                    <div class="row" style="margin-top: 20px; justify-content: flex-end; align-items: flex-end;">
+                        <div class="field" style="max-width: 150px;">
+                            <label>Advance Paid</label>
+                            <input type="number" id="advance" value="0" oninput="calculateBalance()">
+                        </div>
+                        <div class="field" style="max-width: 150px; text-align: right;">
+                            <label>Balance Amount</label>
+                            <div id="balanceLabel" style="font-size: 20px; font-weight: 700; color: var(--danger);">₹ 0</div>
+                        </div>
+                    </div>
+                   <!-- MEASUREMENT SECTION (Dual Grid) -->
+                <!-- MEASUREMENT SECTION -->
+                <div class="card" id="measurementSection" style="margin-top: 20px;">
+                    <div class="card-title" style="position: relative; margin-bottom: 25px;">
+                        Measurements
+                        <div class="card-header-actions">
+                            <select id="measurementType" onchange="toggleMeasurementType()">
+                                <option value="shirt">Shirt</option>
+                                <option value="pant">Pant</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="measurements">
+                        <!-- SHIRT SECTION -->
+                        <div id="shirtSection">
+                            <div class="row">
+                                <div class="field"><label>Length</label><input id="length"></div>
+                                <div class="field"><label>Chest</label><input id="chest"></div>
+                                <div class="field"><label>Hip</label><input id="hip"></div>
+                                <div class="field"><label>Seat</label><input id="seat"></div>
+                                <div class="field"><label>Shoulder</label><input id="shoulder"></div>
+                                <div class="field"><label>Sleeve Height</label><input id="sleeve_height"></div>
+                            </div>
+
+                            <div class="row">
+                                <div class="field"><label>Bicep Round</label><input id="bicep_round"></div>
+                                <div class="field"><label>Cuff Round</label><input id="cuff_round_finish"></div>
+                                <div class="field"><label>Neck</label><input id="neck"></div>
+                                <div class="field"><label>Cuff Height</label><input id="cuff_height"></div>
+                                <div class="field">
+                                    <label>Fit Style</label>
+                                    <select id="fit_style">
+                                        <option value="">Select</option>
+                                        <option>Regular</option>
+                                        <option>Slim</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Front Patti</label>
+                                    <select id="front_patti_style">
+                                        <option value="">Select</option>
+                                        <option>Normal</option>
+                                        <option>Hidden</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="field" style="max-width: 160px;">
+                                    <label>Bottom Type</label>
+                                    <select id="shirt_bottom_type">
+                                        <option value="">Select</option>
+                                        <option>Round</option>
+                                        <option>Straight</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- PANT SECTION -->
+                        <div id="pantSection" style="display:none;">
+                            <div class="row">
+                                <div class="field"><label>Waist</label><input id="waist"></div>
+                                <div class="field"><label>Seat</label><input id="seat_pant"></div>
+                                <div class="field"><label>Thigh</label><input id="thigh"></div>
+                                <div class="field"><label>Knee Loose</label><input id="knee_loose"></div>
+                                <div class="field"><label>Bottom Loose</label><input id="bottom_loose"></div>
+                                <div class="field"><label>Zip Length</label><input id="zip_length"></div>
+                                <div class="field"><label>In Seam</label><input id="in_seam"></div>
+                            </div>
+
+                            <div class="row">
+                                <div class="field"><label>Height</label><input id="height"></div>
+                                <div class="field">
+                                    <label>Pant Type</label>
+                                    <select id="pant_type">
+                                        <option value="">Select</option>
+                                        <option>Formal</option>
+                                        <option>Comfort</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Pocket Type</label>
+                                    <select id="pocket_type">
+                                        <option value="">Select</option>
+                                        <option>Straight</option>
+                                        <option>Cross</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Back Pocket</label>
+                                    <select id="back_pocket">
+                                        <option value="">Select</option>
+                                        <option>Yes</option>
+                                        <option>No</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Mobile Pocket</label>
+                                    <select id="mobile_pocket">
+                                        <option value="">No</option>
+                                        <option>Yes</option>
+                                    </select>
+                                </div>
+                                <div class="field">
+                                    <label>Watch Pocket</label>
+                                    <select id="watch_pocket">
+                                        <option value="">No</option>
+                                        <option>Yes</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- NOTES -->
+                        <div style="margin-top: 15px;">
+                            <label style="font-size: 11px; color: #888; font-weight: 500; margin-bottom: 5px; display: block;">Specific Notes</label>
+                            <textarea id="notes" placeholder="Special instructions..."></textarea>
+                        </div>
+
+                        <div id="measurementStatus" style="font-weight: 600; font-size: 13px;"></div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 10px; margin-bottom: 15px; text-align: center;">
+                    <button class="primary" style="width: 250px; height: 44px; font-size: 14px; font-weight: 600; background: #6366f1; border: none; border-radius: 8px; cursor: pointer; color: white; display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin: 0 auto;" onclick="saveOrderFinal()">
+                        <span>💾</span> SAVE ORDER
+                    </button>
+                </div>
+            </section>
+
+            <!-- HISTORY TAB -->
+            <section id="tab-orders" class="tab-content">
+                <div class="card-title" style="display:flex; justify-content: space-between; align-items: center;">
+                    Order Repository
+                    <div style="display: flex; align-items: center; gap: 15px;">
+                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; margin: 0;">
+                            <input type="checkbox" id="overdueFilterToggle" onchange="loadHistory()" style="width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #000;">
+                            <span style="font-weight: 600; font-size: 11px; color: #000;">⚠️ OVERDUE ONLY</span>
+                        </label>
+                        <input type="text" id="orderSearch" placeholder="Search Bill / Name / Phone" style="width: 200px; font-size: 12px; height: 32px; padding: 0 10px; border: 1.5px solid #000 !important; font-weight: 600;" onkeyup="searchOrders()">
+                    </div>
+                </div>
+                <div class="card">
+                    <table id="historyTable">
+                        <thead>
+                            <tr>
+                                <th>Bill #</th>
+                                <th>Name</th>
+                                <th>Delivery</th>
+                                <th>Total</th>
+                                <th>Status</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- CUSTOMERS TAB -->
+            <section id="tab-customers" class="tab-content">
+                <div class="card-title" style="display:flex; justify-content: space-between; align-items: center;">
+                    Customers
+                    <input type="text" id="customerSearch" placeholder="Search Name / Phone" style="width: 250px; font-size: 13px; height: 32px; padding: 0 10px;" onkeyup="searchCustomers()">
+                </div>
+                <div class="card">
+                    <table id="customersTable">
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Phone</th>
+                                <th>Added Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="customersBody"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- SETTINGS TAB -->
+            <section id="tab-settings" class="tab-content">
+                <div class="card-title">System Settings</div>
+                <div class="card fade-in">
+                    <h3>Backup & Restore</h3>
+                    <p style="color: var(--text-secondary); margin-bottom: 20px; font-size: 14px;">
+                        Manage your data safety. Restoring a backup will overwrite all current shop information.
+                    </p>
+                    
+                    <div id="backup-restore-container">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                            <h4 style="margin:0;">Available Backups</h4>
+                            <button class="secondary" onclick="loadBackupList()" style="height:32px; padding: 0 12px; font-size: 12px;">🔄 Refresh List</button>
+                        </div>
+                        <div id="backupList" class="backup-list">
+                            <!-- Injected by JS -->
+                            <div style="text-align: center; padding: 20px; color: var(--text-secondary);">Scanning for backups...</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 20px; border-left: 4px solid var(--danger);">
+                    <h3 style="color: var(--danger);">⚠️ Danger Zone</h3>
+                    <p style="font-size: 14px; margin-bottom: 15px;">Permanent actions that cannot be undone.</p>
+                    <button class="secondary" style="color: var(--danger); border-color: var(--danger);" onclick="confirmFactoryReset()">Reset Application Data</button>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- STATUS OVERLAY -->
+    <div id="statusOverlay" class="hidden">
+        <span id="statusIcon">🔔</span>
+        <span id="statusMessage">Message here</span>
+    </div>
+
+    <!-- PRINT TEMPLATE -->
+    <div id="billPrint" class="bill-print">
+        <h2 style="text-align:center;">CROMA TAILORS</h2>
+        <hr>
+        <p>No: <span id="p-bill"></span></p>
+        <p>Date: <span id="p-date"></span></p>
+        <p>Name: <span id="p-name"></span></p>
+        <hr>
+        <table style="width:100%; border-collapse: collapse;">
+            <thead><tr><th>Item</th><th>Qty</th><th>Sum</th></tr></thead>
+            <tbody id="p-items"></tbody>
+        </table>
+        <hr>
+        <p>Total: ₹ <span id="p-total"></span></p>
+        <p>Advance: ₹ <span id="p-adv"></span></p>
+        <p>Balance: ₹ <span id="p-bal"></span></p>
+        <p>Delivery: <span id="p-del"></span></p>
+    </div>
+
+    <!-- DELIVERY MODAL -->
+    <div id="deliveryModal" class="modal-overlay hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h2 id="modalTitle">Delivery Confirmation</h2>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="modalOrderInfo" class="modal-info-box">
+                    <!-- Dynamic Info -->
+                </div>
+                
+                <div id="paymentSection">
+                    <div class="field">
+                        <label>Payment Mode</label>
+                        <select id="paymentMode">
+                            <option value="Cash">💵 Cash</option>
+                            <option value="GPay">📱 GPay</option>
+                            <option value="UPI">💳 UPI</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Final Payment Amount</label>
+                        <input type="number" id="finalPaymentAmount">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="secondary" onclick="closeModal()">Cancel</button>
+                <button id="modalActionBtn" class="primary" onclick="submitDelivery()">✅ Confirm Delivery</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="renderer.js"></script>
+</body>
+</html>

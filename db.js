@@ -2,8 +2,8 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const { app } = require('electron');
 
-// Move database to AppData for production safety
-const dbPath = path.join(app.getPath('userData'), 'database.db');
+// Move database to local folder for portability, while keeping Electron's cache in system AppData
+const dbPath = path.join(__dirname, 'electron_data', 'database.db');
 console.log("Database initialized at:", dbPath);
 
 const db = new sqlite3.Database(dbPath);
@@ -108,6 +108,10 @@ async function migrateToSpecializedTables() {
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`);
 
+            // 1.5 Ensure UNIQUE constraint for ON CONFLICT
+            db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_shirt_cust_id ON shirt_measurements(customer_id)`);
+            db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_pant_cust_id ON pant_measurements(customer_id)`);
+
             // 2. Perform idempotent migration
             db.all(`SELECT * FROM measurements`, [], (err, rows) => {
                 if (err || !rows) return resolve();
@@ -199,6 +203,7 @@ async function initialize() {
         await run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`);
         await run(`INSERT OR IGNORE INTO settings (key, value) VALUES ('bill_counter', '0')`);
         await run(`CREATE TABLE IF NOT EXISTS license (key TEXT, activated_at DATETIME)`);
+        await run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_customers_phone ON customers(phone)`);
 
         // 3. Schema Upgrades
         await upgradeSchema();
@@ -208,8 +213,8 @@ async function initialize() {
 
         // 5. Specialized Table Migration & Phase 1 Support
         preMigrationBackup();
-        await finalizePhase1Schema();      // Adds new columns (chest_correct, hip_round, etc.) first
-        await migrateToSpecializedTables(); // Then perform migration into those columns
+        await migrateToSpecializedTables(); // Creates dual tables if missing
+        await finalizePhase1Schema();      // Adds new columns (chest_correct, hip_round, etc.)
         // performSafeColumnMigration removed - redundant and incorrect in current schema
 
         console.log("Database Hardening & Specialized Migration Complete");

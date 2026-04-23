@@ -2002,22 +2002,15 @@ function generateMeasurementSlip(customerInfo, data) {
                 margin-bottom: 10px;
             }
             .header-box h1 {
-                font-size: 24px;
-                letter-spacing: 2px;
-                margin: 0;
-                font-weight: 900;
-                text-transform: uppercase;
+                display: none;
             }
             .header-box .label {
-                margin-top: 5px;
-                font-size: 13px;
-                font-weight: bold;
+                font-size: 18px;
+                font-weight: 500;
                 text-transform: uppercase;
-                background: #000;
-                color: #fff;
-                display: inline-block;
-                padding: 2px 15px;
-                border-radius: 4px;
+                display: block;
+                margin-top: 10px;
+                margin-bottom: 20px;
             }
 
             .content {
@@ -2032,72 +2025,90 @@ function generateMeasurementSlip(customerInfo, data) {
             }
 
             .top-info {
-                display: grid;
-                grid-template-columns: 1fr 1fr;
-                gap: 5px;
-                font-size: 11px;
-                margin-bottom: 5px;
-                padding-bottom: 5px;
-                border-bottom: 1px solid #eee;
-            }
-            .info-item { display: flex; gap: 5px; }
-            .info-label { font-weight: bold; color: #666; min-width: 60px; }
-            .info-value { font-weight: 900; color: #000; }
-
-            .measurement-grid {
-                display: grid;
-                grid-template-columns: repeat(2, 110px);
-                justify-content: center;
-                gap: 6px 0px; /* Best Fix: 6px breathing space */
-            }
-
-            .field-container {
                 display: flex;
                 flex-direction: column;
-                align-items: center;
+                gap: 4px;
+                font-size: 13px;
+                margin-bottom: 25px;
             }
-            .label-text {
-                font-size: 10px;
-                font-weight: 900;
-                text-transform: uppercase;
-                display: block;
-                margin-bottom: 0px;
-                margin-top: 0px;
-                line-height: 1;
+            .info-item {
+                display: flex;
+                align-items: center;
+                line-height: 1.4;
+            }
+            .info-label {
+                font-weight: normal;
+                width: 110px;
                 color: #000;
             }
+            .info-value {
+                font-weight: 500;
+                color: #000;
+                padding-left: 12px;
+                border-left: 1.5px solid #000;
+            }
+
+            .measurement-section {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 5px;
+            }
+            .col-left, .col-right {
+                width: 48%;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .field-row {
+                display: flex;
+                align-items: center;
+                height: 28px;
+            }
+            .label-text {
+                font-size: 12px;
+                font-weight: normal;
+                width: 85px;
+                color: #000;
+            }
+            .m-boxes {
+                display: flex;
+                gap: 5px;
+            }
             .data-box {
-                border: 1.5px solid black;
+                border: 1px solid black;
                 text-align: center;
                 padding: 0px 5px;
-                font-size: 14px;
-                font-weight: 900;
+                font-size: 13px;
+                font-weight: 500;
                 background: #fff;
-                min-height: 18px;
-                width: 90px;
+                height: 24px;
+                width: 60px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 text-transform: uppercase;
             }
-            .data-box.normal-weight {
-                font-weight: 400 !important;
+            .data-box.small { width: 40px; }
+            .data-box.wide { width: 85px; }
+
+            .footer-notes {
+                margin-top: 20px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+            .footer-row {
+                display: flex;
                 font-size: 12px;
             }
-
-            .bottom-section {
-                margin-top: auto; /* Push safely to bottom */
+            .footer-label {
+                font-weight: normal;
+                width: 100px;
             }
-
-            .notes-area {
-                border: 1.5px solid #000;
-                padding: 8px;
-                font-size: 12px;
-                position: relative;
-                margin-top: 5px;
+            .footer-val {
+                font-weight: 500;
             }
-            .notes-title {
-                position: absolute;
                 top: -9px;
                 left: 10px;
                 background: #fff;
@@ -2142,46 +2153,53 @@ function generateMeasurementSlip(customerInfo, data) {
             <div class="page">
                 <header class="header-box">
                     <h1>CROMA TAILORS</h1>
-                    <span class="label">SHIRT MEASUREMENTS</span>
+                    <span class="label">SHIRT NOTES</span>
                 </header>
 
                 <div class="content">
                     <div class="top-section">
                         <div class="top-info">
-                            <div class="info-item"><span class="info-label">Order No:</span> <span class="info-value">#${customerInfo.bill_number}</span></div>
-                            <div class="info-item"><span class="info-label">Name:</span> <span class="info-value">${customerInfo.name}</span></div>
-                            <div class="info-item"><span class="info-label">Booking:</span> <span class="info-value">${customerInfo.order_date}</span></div>
-                            <div class="info-item"><span class="info-label">Delivery:</span> <span class="info-value">${customerInfo.delivery_date}</span></div>
+                            <div class="info-item"><span class="info-label">ORDER NO.</span> <span class="info-value">#${customerInfo.bill_number}</span></div>
+                            <div class="info-item"><span class="info-label">C. Name</span> <span class="info-value">${customerInfo.name}</span></div>
+                            <div class="info-item"><span class="info-label">Contact No.</span> <span class="info-value">${customerInfo.phone || ""}</span></div>
+                            <div class="info-item"><span class="info-label">Booking Date</span> <span class="info-value">${customerInfo.order_date}</span></div>
+                            <div class="info-item"><span class="info-label">Delivery Date</span> <span class="info-value">${customerInfo.delivery_date}</span></div>
                         </div>
 
-                        <div class="measurement-grid">
-                            <div class="field-container"><span class="label-text">Length</span><div class="data-box">${data.length ? data.length + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Correct Chest</span><div class="data-box">${data.chest ? data.chest + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Hip round</span><div class="data-box">${data.hip ? data.hip + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Seat round</span><div class="data-box">${data.seat ? data.seat + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Shoulder</span><div class="data-box">${data.shoulder ? data.shoulder + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Sleeve height</span><div class="data-box">${data.sleeve_height ? data.sleeve_height + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Bicep round</span><div class="data-box">${data.bicep_round ? data.bicep_round + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Cuff round finish</span><div class="data-box">${data.cuff_round_finish ? data.cuff_round_finish + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Neck</span><div class="data-box">${data.neck ? data.neck + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Cuff Ht</span><div class="data-box">${data.cuff_height ? data.cuff_height + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Fit Style</span><div class="data-box normal-weight">${data.fit_style || "REGULAR"}</div></div>
-                            <div class="field-container"><span class="label-text">Front Patti</span><div class="data-box normal-weight">${data.front_patti_style || "ORDINARY"}</div></div>
-                            <div class="field-container"><span class="label-text">Bottom Style</span><div class="data-box normal-weight">${data.apple_cut === 'YES' ? 'APPLE CUT' : 'NORMAL'}</div></div>
-                            <div class="field-container"><span class="label-text">Chest (Ready/")</span><div class="data-box">${data.chest_correct ? data.chest_correct + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Hip (Ready/")</span><div class="data-box">${data.hip_round ? data.hip_round + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Seat (Ready/")</span><div class="data-box">${data.seat_round ? data.seat_round + '"' : ""}</div></div>
+                        <div class="measurement-section">
+                            <div class="col-left">
+                                <div class="field-row"><span class="label-text">Height</span><div class="data-box">${data.length || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Chest</span><div class="m-boxes"><div class="data-box small">${data.chest || ""}</div><div class="data-box small">${data.chest_correct || ""}</div></div></div>
+                                <div class="field-row"><span class="label-text">Hip Round</span><div class="m-boxes"><div class="data-box small">${data.hip || ""}</div><div class="data-box small">${data.hip_round || ""}</div></div></div>
+                                <div class="field-row"><span class="label-text">Seat Round</span><div class="m-boxes"><div class="data-box small">${data.seat || ""}</div><div class="data-box small">${data.seat_round || ""}</div></div></div>
+                                <div class="field-row"><span class="label-text">Shoulder</span><div class="data-box">${data.shoulder || ""}</div></div>
+                                <div class="field-row"><span class="label-text">PattiStyle</span><div class="data-box wide">${data.front_patti_style || "Ordinary"}</div></div>
+                            </div>
+                            <div class="col-right">
+                                <div class="field-row"><span class="label-text">S.Length</span><div class="data-box">${data.sleeve_height || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Bicep</span><div class="data-box">${data.bicep_round || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Cuff</span><div class="data-box">${data.cuff_round_finish || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Cuff Height</span><div class="data-box">${data.cuff_height || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Neck</span><div class="data-box">${data.neck || ""}</div></div>
+                                <div class="field-row"><span class="label-text">B. Shape</span><div class="data-box wide">${data.apple_cut === 'YES' ? 'APPLE CUT' : 'NORMAL'}</div></div>
+                            </div>
+                        </div>
+
+                        <div class="footer-notes">
+                            <div class="footer-row">
+                                <span class="footer-label">Comfort (6)</span>
+                                <span class="footer-val">${data.fit_style || "Regular"}</span>
+                            </div>
+                            <div class="footer-row">
+                                <span class="footer-label">Notes</span>
+                                <span class="footer-val" style="flex: 1; border-bottom: 1px solid #ddd; padding-bottom: 2px;">${customerInfo.notes || data.notes || ""}</span>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="bottom-section">
-                        <div class="notes-area">
-                            <div class="notes-title">SPECIAL NOTES</div>
-                            <div style="font-weight: bold; line-height: 1.4;">${customerInfo.notes || data.notes || ""}</div>
-                        </div>
-                        
-                        <div class="footer">
-                            <div>Printed on: ${new Date().toLocaleDateString()}</div>
-                            <div style="text-align: right;">Tailor Signature: ________________</div>
+                    <div style="margin-top: auto; display: flex; justify-content: flex-end; padding-top: 20px;">
+                        <div style="text-align: center;">
+                            <div style="width: 150px; border-top: 1px solid #000; margin-top: 40px; font-size: 10px; font-weight: bold;">TAILOR SIGNATURE</div>
                         </div>
                     </div>
                 </div>
@@ -2193,43 +2211,53 @@ function generateMeasurementSlip(customerInfo, data) {
             <div class="page">
                 <header class="header-box">
                     <h1>CROMA TAILORS</h1>
-                    <span class="label">PANT MEASUREMENTS</span>
+                    <span class="label">PANT NOTES</span>
                 </header>
 
                 <div class="content">
                     <div class="top-section">
                         <div class="top-info">
-                            <div class="info-item"><span class="info-label">Order No:</span> <span class="info-value">#${customerInfo.bill_number}</span></div>
-                            <div class="info-item"><span class="info-label">Name:</span> <span class="info-value">${customerInfo.name}</span></div>
-                            <div class="info-item"><span class="info-label">Booking:</span> <span class="info-value">${customerInfo.order_date}</span></div>
-                            <div class="info-item"><span class="info-label">Delivery:</span> <span class="info-value">${customerInfo.delivery_date}</span></div>
+                            <div class="info-item"><span class="info-label">ORDER NO.</span> <span class="info-value">#${customerInfo.bill_number}</span></div>
+                            <div class="info-item"><span class="info-label">C. Name</span> <span class="info-value">${customerInfo.name}</span></div>
+                            <div class="info-item"><span class="info-label">Contact No.</span> <span class="info-value">${customerInfo.phone || ""}</span></div>
+                            <div class="info-item"><span class="info-label">Booking Date</span> <span class="info-value">${customerInfo.order_date}</span></div>
+                            <div class="info-item"><span class="info-label">Delivery Date</span> <span class="info-value">${customerInfo.delivery_date}</span></div>
                         </div>
 
-                        <div class="measurement-grid">
-                            <div class="field-container"><span class="label-text">Height</span><div class="data-box">${data.height ? data.height + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Waist</span><div class="data-box">${data.waist ? data.waist + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Seat</span><div class="data-box">${data.seat_pant ? data.seat_pant + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Thigh</span><div class="data-box">${data.thigh ? data.thigh + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Knee loose</span><div class="data-box">${data.knee_loose ? data.knee_loose + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Bottom loose</span><div class="data-box">${data.bottom_loose ? data.bottom_loose + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Zip length</span><div class="data-box">${data.zip_length ? data.zip_length + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">In Seam</span><div class="data-box">${data.in_seam ? data.in_seam + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Pant Type</span><div class="data-box normal-weight">${data.pant_type || "FORMAL"}</div></div>
-                            <div class="field-container"><span class="label-text">Pocket</span><div class="data-box normal-weight">${data.pocket_type || "CROSS"}</div></div>
-                            <div class="field-container"><span class="label-text">Back Pkt</span><div class="data-box">${data.back_pocket ? data.back_pocket + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Mobile Pkt</span><div class="data-box">${data.mobile_pocket ? data.mobile_pocket + '"' : ""}</div></div>
-                            <div class="field-container"><span class="label-text">Watch Pkt</span><div class="data-box">${data.watch_pocket ? data.watch_pocket + '"' : ""}</div></div>
+                        <div class="measurement-section">
+                            <div class="col-left">
+                                <div class="field-row"><span class="label-text">Height</span><div class="data-box">${data.height || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Waist</span><div class="data-box">${data.waist || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Seat</span><div class="data-box">${data.seat_pant || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Zip Length</span><div class="data-box">${data.zip_length || ""}</div></div>
+                                <div class="field-row"><span class="label-text">In Seam</span><div class="data-box">${data.in_seam || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Pant Style</span><div class="data-box wide">${data.pant_type || ""}</div></div>
+                            </div>
+                            <div class="col-right">
+                                <div class="field-row"><span class="label-text">Thigh</span><div class="data-box">${data.thigh || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Knee Loose</span><div class="data-box">${data.knee_loose || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Bottom Loose</span><div class="data-box">${data.bottom_loose || ""}</div></div>
+                                <div class="field-row"><span class="label-text">B. Pocket</span><div class="data-box">${data.back_pocket || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Pocket</span><div class="data-box wide">${data.pocket_type || ""}</div></div>
+                                <div class="field-row"><span class="label-text">Mobile Pkt</span><div class="data-box wide">${data.mobile_pocket || ""}</div></div>
+                            </div>
+                        </div>
+
+                        <div class="footer-notes">
+                            <div class="footer-row">
+                                <span class="footer-label">Watch Pkt</span>
+                                <span class="footer-val">${data.watch_pocket || ""}</span>
+                            </div>
+                            <div class="footer-row" style="margin-top: 5px;">
+                                <span class="footer-label">Notes</span>
+                                <span class="footer-val" style="flex: 1; border-bottom: 1px solid #ddd; padding-bottom: 2px;">${customerInfo.notes || data.notes || ""}</span>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="bottom-section">
-                        <div class="notes-area">
-                            <div class="notes-title">SPECIAL NOTES</div>
-                            <div style="font-weight: bold; line-height: 1.4;">${customerInfo.notes || data.notes || ""}</div>
-                        </div>
-
-                        <div class="footer">
-                            <div>Printed on: ${new Date().toLocaleDateString()}</div>
-                            <div style="text-align: right;">Tailor Signature: ________________</div>
+                    <div style="margin-top: auto; display: flex; justify-content: flex-end; padding-top: 20px;">
+                        <div style="text-align: center;">
+                            <div style="width: 150px; border-top: 1px solid #000; margin-top: 40px; font-size: 10px; font-weight: bold;">TAILOR SIGNATURE</div>
                         </div>
                     </div>
                 </div>

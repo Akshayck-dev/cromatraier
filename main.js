@@ -5,17 +5,30 @@ const crypto = require('crypto');
 const { exec: execCmd } = require('child_process');
 const SECRET_SALT = "CROMA_SECURE_2024";
 
-// Helper to get HWID
-function getMachineId() {
-    return new Promise((resolve) => {
-        execCmd('wmic csproduct get uuid', (err, stdout) => {
-            if (err) return resolve("UNKNOWN-MACHINE-ID");
-            const lines = stdout.split('\n');
-            const uuid = lines[1] ? lines[1].trim() : "UNKNOWN-MACHINE-ID";
-            resolve(uuid);
-        });
+// --- SINGLE INSTANCE LOCK ---
+const gotTheLock = app.requestSingleInstanceLock();
+if (!gotTheLock) {
+    app.quit();
+} else {
+    app.on('second-instance', (event, commandLine, workingDirectory) => {
+        const allWindows = BrowserWindow.getAllWindows();
+        if (allWindows.length) {
+            if (allWindows[0].isMinimized()) allWindows[0].restore();
+            allWindows[0].focus();
+        }
     });
-}
+
+    // Helper to get HWID
+    function getMachineId() {
+        return new Promise((resolve) => {
+            execCmd('wmic csproduct get uuid', (err, stdout) => {
+                if (err) return resolve("UNKNOWN-MACHINE-ID");
+                const lines = stdout.split('\n');
+                const uuid = lines[1] ? lines[1].trim() : "UNKNOWN-MACHINE-ID";
+                resolve(uuid);
+            });
+        });
+    }
 
 // Generate valid key for a machine ID
 function generateKey(machineId) {
@@ -34,10 +47,11 @@ if (app.isPackaged) {
 }
 
 // --- DATABASE ACCESS ---
+// We keep the database in the project folder, but let Electron use standard AppData for cache/sessions
 const db = require('./db');
 
-app.setPath('userData', path.join(__dirname, 'electron_data'));
 app.disableHardwareAcceleration();
+app.commandLine.appendSwitch('disable-gpu-shader-disk-cache');
 
 // --- IPC HANDLERS ---
 ipcMain.handle('is-packaged', () => app.isPackaged);
@@ -243,4 +257,5 @@ app.whenReady().then(async () => {
 }).catch(logCrash);
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+}
 

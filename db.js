@@ -64,6 +64,10 @@ async function addColumn(tableName, colName, colType) {
 // Final Step: Ensure Phase 1 columns exist even on established DBs
 async function finalizePhase1Schema() {
     // Shirt
+    await addColumn("shirt_measurements", "chest_correct", "TEXT");
+    await addColumn("shirt_measurements", "hip_round", "TEXT");
+    await addColumn("shirt_measurements", "seat_round", "TEXT");
+    await addColumn("shirt_measurements", "apple_cut", "TEXT");
     await addColumn("shirt_measurements", "sleeve_height", "TEXT");
     await addColumn("shirt_measurements", "bicep_round", "TEXT");
     await addColumn("shirt_measurements", "cuff_round_finish", "TEXT");
@@ -76,20 +80,6 @@ async function finalizePhase1Schema() {
     await addColumn("pant_measurements", "watch_pocket", "TEXT");
 }
 
-async function performSafeColumnMigration() {
-    return new Promise((resolve) => {
-        db.serialize(() => {
-            console.log("Starting Phase 1 internal column migration...");
-            // Shirt: Copy old 'sleeve' to 'sleeve_height', etc.
-            db.run(`UPDATE shirt_measurements SET sleeve_height = sleeve WHERE (sleeve_height IS NULL OR sleeve_height = '') AND (sleeve IS NOT NULL AND sleeve != '')`);
-            db.run(`UPDATE shirt_measurements SET bicep_round = bicep WHERE (bicep_round IS NULL OR bicep_round = '') AND (bicep IS NOT NULL AND bicep != '')`);
-            db.run(`UPDATE shirt_measurements SET cuff_round_finish = cuff WHERE (cuff_round_finish IS NULL OR cuff_round_finish = '') AND (cuff IS NOT NULL AND cuff != '')`);
-            db.run(`UPDATE shirt_measurements SET front_patti_style = front_patti WHERE (front_patti_style IS NULL OR front_patti_style = '') AND (front_patti IS NOT NULL AND front_patti != '')`);
-            db.run(`UPDATE shirt_measurements SET shirt_bottom_type = bottom_type WHERE (shirt_bottom_type IS NULL OR shirt_bottom_type = '') AND (bottom_type IS NOT NULL AND bottom_type != '')`);
-            resolve();
-        });
-    });
-}
 
 async function migrateToSpecializedTables() {
     return new Promise((resolve) => {
@@ -98,10 +88,13 @@ async function migrateToSpecializedTables() {
             db.run(`CREATE TABLE IF NOT EXISTS shirt_measurements (
                 id INTEGER PRIMARY KEY,
                 customer_id INTEGER UNIQUE,
-                length TEXT, chest TEXT, hip TEXT, seat TEXT, shoulder TEXT,
+                length TEXT, chest TEXT, chest_correct TEXT,
+                hip TEXT, hip_round TEXT,
+                seat TEXT, seat_round TEXT,
+                shoulder TEXT,
                 sleeve_height TEXT, bicep_round TEXT, cuff_round_finish TEXT,
                 neck TEXT, cuff_height TEXT, fit_style TEXT, 
-                front_patti_style TEXT, shirt_bottom_type TEXT,
+                front_patti_style TEXT, shirt_bottom_type TEXT, apple_cut TEXT,
                 updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
             )`);
 
@@ -123,14 +116,14 @@ async function migrateToSpecializedTables() {
                     // Shirt UPSERT
                     db.run(`
                         INSERT INTO shirt_measurements (
-                            customer_id, length, chest, hip, seat, shoulder, sleeve_height, bicep_round, cuff_round_finish, neck, cuff_height, fit_style, front_patti_style, shirt_bottom_type
+                            customer_id, length, chest_correct, hip_round, seat_round, shoulder, sleeve_height, bicep_round, cuff_round_finish, neck, cuff_height, fit_style, front_patti_style, apple_cut
                         )
                         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                         ON CONFLICT(customer_id) DO UPDATE SET
                             length=COALESCE(excluded.length, length),
-                            chest=COALESCE(excluded.chest, chest),
-                            hip=COALESCE(excluded.hip, hip),
-                            seat=COALESCE(excluded.seat, seat),
+                            chest_correct=COALESCE(excluded.chest_correct, chest_correct),
+                            hip_round=COALESCE(excluded.hip_round, hip_round),
+                            seat_round=COALESCE(excluded.seat_round, seat_round),
                             shoulder=COALESCE(excluded.shoulder, shoulder),
                             sleeve_height=COALESCE(excluded.sleeve_height, sleeve_height),
                             bicep_round=COALESCE(excluded.bicep_round, bicep_round),
@@ -139,15 +132,15 @@ async function migrateToSpecializedTables() {
                             cuff_height=COALESCE(excluded.cuff_height, cuff_height),
                             fit_style=COALESCE(excluded.fit_style, fit_style),
                             front_patti_style=COALESCE(excluded.front_patti_style, front_patti_style),
-                            shirt_bottom_type=COALESCE(excluded.shirt_bottom_type, shirt_bottom_type),
+                            apple_cut=COALESCE(excluded.apple_cut, apple_cut),
                             updated_at=CURRENT_TIMESTAMP
                     `, [
                         r.customer_id,
-                        r.length, r.chest, r.hip_round || r.hip,
+                        r.length, r.chest_correct || r.chest, r.hip_round || r.hip,
                         r.seat_round || r.seat,
-                        r.shoulder, r.sleeve || r.sleeve_height, r.bicep_round || r.bicep,
-                        r.cuff_round || r.cuff, r.neck, r.cuff_height,
-                        r.fit_style, r.front_patti_style || r.front_patti, r.shirt_bottom_type || r.bottom_type
+                        r.shoulder, r.sleeve_height || r.sleeve, r.bicep_round || r.bicep,
+                        r.cuff_round_finish || r.cuff_round || r.cuff, r.neck, r.cuff_height,
+                        r.fit_style, r.front_patti_style || r.front_patti, r.apple_cut || r.shirt_bottom_type || r.bottom_type
                     ]);
 
                     // Pant UPSERT
@@ -205,6 +198,7 @@ async function initialize() {
         await run(`CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, item_type TEXT, quantity INTEGER, price REAL, amount REAL, FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE)`);
         await run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`);
         await run(`INSERT OR IGNORE INTO settings (key, value) VALUES ('bill_counter', '0')`);
+        await run(`CREATE TABLE IF NOT EXISTS license (key TEXT, activated_at DATETIME)`);
 
         // 3. Schema Upgrades
         await upgradeSchema();
@@ -214,9 +208,9 @@ async function initialize() {
 
         // 5. Specialized Table Migration & Phase 1 Support
         preMigrationBackup();
-        await migrateToSpecializedTables(); // Creates dual tables if missing
-        await finalizePhase1Schema();      // Adds new columns (height, sleeve_height, etc.)
-        await performSafeColumnMigration(); // Moves data from 'sleeve' to 'sleeve_height' safely
+        await finalizePhase1Schema();      // Adds new columns (chest_correct, hip_round, etc.) first
+        await migrateToSpecializedTables(); // Then perform migration into those columns
+        // performSafeColumnMigration removed - redundant and incorrect in current schema
 
         console.log("Database Hardening & Specialized Migration Complete");
     } catch (err) {
@@ -282,11 +276,10 @@ async function migrateTable(tableName, colMap) {
     }
 }
 
-// Start Initialization
-initialize();
 
 // --- EXPORTS ---
 module.exports = {
+    initialize,
     get: (sql, params, cb) => db.get(sql, params, cb),
     all: (sql, params, cb) => db.all(sql, params, cb),
     run: (sql, params, cb) => db.run(sql, params, function(err) { if (cb) cb.call(this, err); }),

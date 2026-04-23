@@ -1,6 +1,37 @@
 const { app, BrowserWindow, ipcMain } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const crypto = require('crypto');
+const { exec: execCmd } = require('child_process');
+const SECRET_SALT = "CROMA_SECURE_2024";
+
+// Helper to get HWID
+function getMachineId() {
+    return new Promise((resolve) => {
+        execCmd('wmic csproduct get uuid', (err, stdout) => {
+            if (err) return resolve("UNKNOWN-MACHINE-ID");
+            const lines = stdout.split('\n');
+            const uuid = lines[1] ? lines[1].trim() : "UNKNOWN-MACHINE-ID";
+            resolve(uuid);
+        });
+    });
+}
+
+// Generate valid key for a machine ID
+function generateKey(machineId) {
+    return crypto.createHash('sha256').update(machineId + SECRET_SALT).digest('hex').substring(0, 16).toUpperCase();
+}
+// Force the native system print dialog by disabling the Chromium print preview
+app.commandLine.appendSwitch('disable-print-preview');
+
+// Disable console logs in production
+if (app.isPackaged) {
+    console.log = () => {};
+    console.debug = () => {};
+    console.info = () => {};
+    console.warn = () => {};
+    console.error = () => {};
+}
 
 // --- DATABASE ACCESS ---
 const db = require('./db');
@@ -9,6 +40,38 @@ app.setPath('userData', path.join(__dirname, 'electron_data'));
 app.disableHardwareAcceleration();
 
 // --- IPC HANDLERS ---
+ipcMain.handle('is-packaged', () => app.isPackaged);
+
+ipcMain.handle('get-activation-status', async () => {
+    const machineId = await getMachineId();
+    const result = await new Promise((resolve) => {
+        db.get("SELECT key FROM license", (err, row) => resolve(row));
+    });
+    
+    if (!result) return { activated: false, requestId: machineId };
+    
+    const expectedKey = generateKey(machineId);
+    if (result.key === expectedKey) {
+        return { activated: true };
+    } else {
+        return { activated: false, requestId: machineId };
+    }
+});
+
+ipcMain.handle('activate-app', async (event, enteredKey) => {
+    const machineId = await getMachineId();
+    const expectedKey = generateKey(machineId);
+    
+    if (enteredKey.trim().toUpperCase() === expectedKey) {
+        await new Promise((resolve) => {
+            db.run("INSERT INTO license (key, activated_at) VALUES (?, CURRENT_TIMESTAMP)", [expectedKey], () => resolve());
+        });
+        return { success: true };
+    } else {
+        return { success: false };
+    }
+});
+
 ipcMain.handle('db-get', async (event, sql, params) => {
     return new Promise((resolve, reject) => {
         db.get(sql, params, (err, row) => err ? reject(err) : resolve(row));
@@ -38,7 +101,7 @@ ipcMain.handle('db-exec', async (event, sql) => {
 
 ipcMain.handle('db-restore', async (event, backupPath) => {
     try {
-        const dbPath = path.join(__dirname, 'database.db');
+        const dbPath = path.join(app.getPath('userData'), 'database.db');
         
         // 1. Close connection
         await db.close();
@@ -77,21 +140,36 @@ function createWindow() {
         const win = new BrowserWindow({
             width: 1200,
             height: 900,
+            show: false, // Prevent white flash
             backgroundColor: '#111827',
             webPreferences: {
                 nodeIntegration: true,
                 contextIsolation: false,
-                webSecurity: false
+                webSecurity: false,
+                devTools: !app.isPackaged // Completely disable DevTools in production
             }
         });
 
         win.loadFile('index.html').catch(logCrash);
         
-        // Disable DevTools and Menu Bar for production build
-        win.setMenuBarVisibility(false);
-        win.webContents.on('devtools-opened', () => {
-            win.webContents.closeDevTools();
+        win.once('ready-to-show', () => {
+            win.show();
         });
+        
+        // Disable Menu Bar for all builds (cleaner look)
+        win.setMenuBarVisibility(false);
+
+        // Block DevTools opening in production
+        if (app.isPackaged) {
+            win.webContents.on('devtools-opened', () => {
+                win.webContents.closeDevTools();
+            });
+            // Disable specific keyboard shortcuts for DevTools
+            win.webContents.on('before-input-event', (event, input) => {
+                if (input.control && input.shift && input.key.toLowerCase() === 'i') event.preventDefault();
+                if (input.key === 'F12') event.preventDefault();
+            });
+        }
 
         win.webContents.on('render-process-gone', (event, details) => {
             logCrash(`Renderer Process Gone: ${details.reason} (${details.exitCode})`);
@@ -102,7 +180,67 @@ function createWindow() {
     }
 }
 
-app.whenReady().then(createWindow).catch(logCrash);
+ipcMain.handle('print-html', async (event, html) => {
+    let printWin = new BrowserWindow({
+        show: true,
+        width: 1000,
+        height: 800,
+        title: 'Croma Tailors - Print Preview',
+        webPreferences: {
+            nodeIntegration: true,
+            contextIsolation: false,
+            devTools: !app.isPackaged
+        }
+    });
+
+    if (app.isPackaged) {
+        printWin.setMenuBarVisibility(false);
+    }
+
+    printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+    return true;
+});
+
+// This is called when the user clicks the "PRINT" button inside the preview window
+ipcMain.on('trigger-final-print', (event) => {
+    const webContents = event.sender;
+    webContents.print({
+        silent: false,           // Show print dialog
+        printBackground: true,   // Keep black headers/boxes
+        deviceName: '',          // Default printer
+        pageSize: 'A5',          // Force A5 setting
+        margins: {
+            marginType: 'none'    // Margins handled in CSS
+        },
+        landscape: false         // Force Portrait
+    }, (success) => {
+        if (success) {
+            const win = BrowserWindow.fromWebContents(webContents);
+            if (win) win.close();
+        }
+    });
+});
+
+ipcMain.handle("print-slip", async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    win.webContents.print({
+        silent: false,
+        printBackground: true,
+        useSystemDialog: true
+    });
+    return true;
+});
+
+app.whenReady().then(async () => {
+    try {
+        await db.initialize();
+        createWindow();
+    } catch (err) {
+        logCrash(err);
+        // Even if DB fails, show window so user might see errors or try restore
+        createWindow();
+    }
+}).catch(logCrash);
 
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 

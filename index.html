@@ -1,10 +1,11 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CROMA Tailors - Professional Measurement System</title>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
@@ -16,11 +17,11 @@
                 <h1>CROMA TAILORS</h1>
             </div>
             <nav id="sidebarNav">
-                <div class="nav-item active" data-tab="dashboard">📊 Dashboard</div>
-                <div class="nav-item" data-tab="new-order">✂️ New Order</div>
-                <div class="nav-item" data-tab="orders">📜 Order History</div>
-                <div class="nav-item" data-tab="customers">👥 Customers</div>
-                <div class="nav-item" data-tab="settings">⚙️ Settings</div>
+                <div class="nav-item active" data-tab="dashboard" onclick="showTab('dashboard')">📊 Dashboard</div>
+                <div class="nav-item" data-tab="new-order" onclick="showTab('new-order')">✂️ New Order</div>
+                <div class="nav-item" data-tab="orders" onclick="showTab('orders')">📜 Order History</div>
+                <div class="nav-item" data-tab="customers" onclick="showTab('customers')">👥 Customers</div>
+                <div class="nav-item" data-tab="settings" onclick="showTab('settings')">⚙️ Settings</div>
             </nav>
         </aside>
 
@@ -32,6 +33,40 @@
                 <div class="card fade-in">
                     <h3>Total Revenue</h3>
                     <p id="totalRevenue">₹ 0</p>
+                </div>
+
+                <div class="card fade-in" style="margin-top: 24px; padding: 24px; display: flex; flex-direction: column; border: 1px solid #000;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 30px; height: 100%;">
+                        <!-- LEFT SECTION: TODAY'S DELIVERIES -->
+                        <div style="border-right: 1px solid #f1f5f9; padding-right: 20px; display: flex; flex-direction: column;">
+                            <div style="margin-bottom: 20px;">
+                                <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #000;">📦 Today's Delivery Items</h2>
+                            </div>
+                            <div id="todayDeliveryList" class="custom-scrollbar" style="overflow-y: auto; max-height: 400px; display: flex; flex-direction: column; gap: 12px; padding-right: 8px;">
+                                <!-- Today's items injected here -->
+                            </div>
+                        </div>
+
+                        <!-- RIGHT SECTION: DATE WISE SEARCH -->
+                        <div style="display: flex; flex-direction: column;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                                <div>
+                                    <h2 style="margin: 0; font-size: 18px; font-weight: 800; color: #000;">🔍 Date Wise Search</h2>
+                                    <p style="margin: 4px 0 0 0; font-size: 12px; color: var(--text-secondary);">Search deliveries by date</p>
+                                </div>
+                                <div style="position: relative; display: flex; align-items: center;">
+                                    <input type="date" id="deliveryFilter" onchange="loadSearchDeliveries()" 
+                                        style="height: 38px; padding: 0 12px; border-radius: 8px; border: 1px solid #000; font-size: 13px; font-weight: 700; color: #000; outline: none; background: #fff; width: 160px;">
+                                </div>
+                            </div>
+                            <div id="searchDeliveryList" class="custom-scrollbar" style="overflow-y: auto; max-height: 400px; display: flex; flex-direction: column; gap: 12px; padding-right: 8px;">
+                                <div style="text-align: center; padding: 40px; color: var(--text-secondary);">
+                                    <span class="material-symbols-outlined" style="font-size: 40px; opacity: 0.3;">calendar_month</span>
+                                    <p>Select a date to search</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="card fade-in" style="margin-top: 20px;">
@@ -63,21 +98,14 @@
                 </div>
 
                 <div id="overdueAlerts" style="margin-top: 24px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
+                        <span class="material-symbols-outlined" style="color: #dc2626; font-size: 24px; font-variation-settings: 'FILL' 1;">warning</span>
+                        <h3 style="margin: 0; font-size: 16px; font-weight: 800; color: #991b1b; text-transform: uppercase; letter-spacing: 0.5px;">Attention: Overdue Orders</h3>
+                    </div>
                     <!-- Overdue alerts will be injected here -->
                 </div>
 
-                <div class="card" style="margin-top: 24px;">
-                    <div class="card-title">Delivery Schedule</div>
-                    <div class="row">
-                        <div class="field" style="max-width: 220px;">
-                            <label>Filter by Date</label>
-                            <input type="date" id="deliveryFilter" onchange="loadDeliveries()">
-                        </div>
-                    </div>
-                    <div id="deliveryList" class="delivery-grid">
-                        <!-- Items injected here -->
-                    </div>
-                </div>
+
             </section>
 
             <!-- NEW ORDER TAB -->
@@ -85,17 +113,17 @@
                 <div class="card">
                     <div class="card-title">Bill Details</div>
                     <div class="row">
-                        <div class="field">
+                        <div class="field" style="max-width: 200px;">
                             <label>Bill Number (Manual/Auto)</label>
-                            <input type="text" id="billNumber" placeholder="e.g. CRM-101">
+                            <input type="text" id="billNumber" placeholder="e.g. CRM-101" style="width:100%;">
                         </div>
-                        <div class="field">
+                        <div class="field" style="max-width: 200px;">
                             <label>Order Date</label>
-                            <input type="date" id="givenDate">
+                            <input type="date" id="givenDate" style="width:100%;">
                         </div>
-                        <div class="field">
+                        <div class="field" style="max-width: 200px;">
                             <label>Delivery Date</label>
-                            <input type="date" id="deliveryDate">
+                            <input type="date" id="deliveryDate" style="width:100%;">
                         </div>
                     </div>
                 </div>
@@ -103,13 +131,13 @@
                 <div class="card">
                     <div class="card-title">Customer Info</div>
                     <div class="row">
-                        <div class="field">
+                        <div class="field" style="max-width: 200px;">
                             <label>Phone Number</label>
-                            <input type="text" id="phone" placeholder="Search or Enter New">
+                            <input type="text" id="phone" placeholder="Search or Enter New" style="width:100%;">
                         </div>
-                        <div class="field" style="flex: 2;">
+                        <div class="field" style="max-width: 400px;">
                             <label>Customer Name</label>
-                            <input type="text" id="name" placeholder="Full Name">
+                            <input type="text" id="name" placeholder="Full Name" style="width:100%;">
                         </div>
                     </div>
                 </div>
@@ -117,21 +145,21 @@
                 <div class="card">
                     <div class="card-title">Order Items</div>
                     <div class="row">
-                        <div class="field">
+                        <div class="field" style="max-width: 180px;">
                             <label>Item Type</label>
-                            <select id="itemType">
+                            <select id="itemType" style="width:100%;">
                                 <option value="Shirt">Shirt</option>
                                 <option value="Pant">Pant</option>
                                 <option value="Suit">Suit</option>
                             </select>
                         </div>
-                        <div class="field" style="flex: 0.5;">
+                        <div class="field" style="max-width: 110px;">
                             <label>Qty</label>
-                            <input type="number" id="qty" value="1">
+                            <input type="number" id="qty" value="1" style="width:100%;">
                         </div>
-                        <div class="field" style="flex: 1;">
+                        <div class="field" style="max-width: 110px;">
                             <label>Price</label>
-                            <input type="number" id="price" value="0">
+                            <input type="number" id="price" value="0" style="width:100%;">
                         </div>
                         <style>
                             .btn-add {
@@ -179,8 +207,8 @@
                 <div class="card" id="measurementSection" style="margin-top: 20px;">
                     <div class="card-title" style="position: relative; margin-bottom: 25px;">
                         Measurements
-                        <div class="card-header-actions">
-                            <select id="measurementType" onchange="toggleMeasurementType()">
+                        <div class="card-header-actions" style="display: flex; gap: 10px; align-items: center;">
+                            <select id="measurementType" onchange="toggleMeasurementType()" style="width: 100px;">
                                 <option value="shirt">Shirt</option>
                                 <option value="pant">Pant</option>
                             </select>
@@ -191,111 +219,116 @@
                         <!-- SHIRT SECTION -->
                         <div id="shirtSection">
                             <div class="row">
-                                <div class="field"><label>Length</label><input id="length"></div>
-                                <div class="field"><label>Chest</label><input id="chest"></div>
-                                <div class="field"><label>Hip</label><input id="hip"></div>
-                                <div class="field"><label>Seat</label><input id="seat"></div>
-                                <div class="field"><label>Shoulder</label><input id="shoulder"></div>
-                                <div class="field"><label>Sleeve Height</label><input id="sleeve_height"></div>
+                                <div class="field" style="max-width: 110px;"><label>Length (")</label><input id="length" style="width:100%;"></div>
+                                <div class="field" style="max-width: 100px;"><label>Correct Chest</label><input id="chest" style="width:100%;"></div>
+                                <div class="field" style="max-width: 100px;"><label>Hip round</label><input id="hip" style="width:100%;"></div>
+                                <div class="field" style="max-width: 100px;"><label>Seat round</label><input id="seat" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Shoulder (")</label><input id="shoulder" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Sleeve height</label><input id="sleeve_height" style="width:100%;"></div>
                             </div>
 
                             <div class="row">
-                                <div class="field"><label>Bicep Round</label><input id="bicep_round"></div>
-                                <div class="field"><label>Cuff Round</label><input id="cuff_round_finish"></div>
-                                <div class="field"><label>Neck</label><input id="neck"></div>
-                                <div class="field"><label>Cuff Height</label><input id="cuff_height"></div>
-                                <div class="field">
+                                <div class="field" style="max-width: 110px;"><label>Bicep round</label><input id="bicep_round" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Cuff round finish</label><input id="cuff_round_finish" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Neck (")</label><input id="neck" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Cuff Ht (")</label><input id="cuff_height" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;">
                                     <label>Fit Style</label>
-                                    <select id="fit_style">
+                                    <select id="fit_style" style="width:100%;">
                                         <option value="">Select</option>
                                         <option>Regular</option>
                                         <option>Slim</option>
                                     </select>
                                 </div>
-                                <div class="field">
+                                <div class="field" style="max-width: 110px;">
                                     <label>Front Patti</label>
-                                    <select id="front_patti_style">
+                                    <select id="front_patti_style" style="width:100%;">
                                         <option value="">Select</option>
-                                        <option>Normal</option>
-                                        <option>Hidden</option>
+                                        <option>Ordinary</option>
+                                        <option>Out Patti</option>
+                                        <option>In Patti</option>
                                     </select>
                                 </div>
                             </div>
 
                             <div class="row">
-                                <div class="field" style="max-width: 160px;">
-                                    <label>Bottom Type</label>
-                                    <select id="shirt_bottom_type">
+                                <div class="field" style="max-width: 110px;">
+                                    <label>Bottom Style</label>
+                                    <select id="apple_cut" style="width:100%;">
                                         <option value="">Select</option>
-                                        <option>Round</option>
-                                        <option>Straight</option>
+                                        <option value="YES">Apple Cut</option>
+                                        <option value="NO">Straight</option>
                                     </select>
                                 </div>
+                                <div class="field" style="max-width: 110px; margin-left: auto;"><label>Chest (Ready/")</label><input id="chest_correct" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Hip (Ready/")</label><input id="hip_round" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Seat (Ready/")</label><input id="seat_round" style="width:100%;"></div>
                             </div>
                         </div>
 
                         <!-- PANT SECTION -->
-                        <div id="pantSection" style="display:none;">
-                            <div class="row">
-                                <div class="field"><label>Waist</label><input id="waist"></div>
-                                <div class="field"><label>Seat</label><input id="seat_pant"></div>
-                                <div class="field"><label>Thigh</label><input id="thigh"></div>
-                                <div class="field"><label>Knee Loose</label><input id="knee_loose"></div>
-                                <div class="field"><label>Bottom Loose</label><input id="bottom_loose"></div>
-                                <div class="field"><label>Zip Length</label><input id="zip_length"></div>
-                                <div class="field"><label>In Seam</label><input id="in_seam"></div>
-                            </div>
-
-                            <div class="row">
-                                <div class="field"><label>Height</label><input id="height"></div>
-                                <div class="field">
+                        <div id="pantSection" style="display:none; flex-wrap: wrap; gap: 10px;">
+                            <div class="row" style="flex-wrap: wrap;">
+                                <div class="field" style="max-width: 110px;"><label>Height (")</label><input id="height" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Waist (")</label><input id="waist" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Seat (")</label><input id="seat_pant" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Thigh (")</label><input id="thigh" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Knee loose</label><input id="knee_loose" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Bottom loose</label><input id="bottom_loose" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>Zip length</label><input id="zip_length" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;"><label>In Seam (")</label><input id="in_seam" style="width:100%;"></div>
+                                <div class="field" style="max-width: 110px;">
                                     <label>Pant Type</label>
-                                    <select id="pant_type">
+                                    <select id="pant_type" style="width:100%;">
                                         <option value="">Select</option>
                                         <option>Formal</option>
-                                        <option>Comfort</option>
+                                        <option>Jeans</option>
+                                        <option>Comfort Double Pleat</option>
+                                        <option>Formal Single Pleat</option>
+                                        <option>Flat Front</option>
                                     </select>
                                 </div>
-                                <div class="field">
+                                <div class="field" style="max-width: 110px;">
                                     <label>Pocket Type</label>
-                                    <select id="pocket_type">
+                                    <select id="pocket_type" style="width:100%;">
                                         <option value="">Select</option>
                                         <option>Straight</option>
                                         <option>Cross</option>
                                     </select>
                                 </div>
-                                <div class="field">
+                                <div class="field" style="max-width: 110px;">
                                     <label>Back Pocket</label>
-                                    <select id="back_pocket">
+                                    <select id="back_pocket" style="width:100%;">
                                         <option value="">Select</option>
-                                        <option>Yes</option>
-                                        <option>No</option>
+                                        <option>1</option>
+                                        <option>2</option>
+                                        <option>None</option>
                                     </select>
                                 </div>
-                                <div class="field">
+                                <div class="field" style="max-width: 110px;">
                                     <label>Mobile Pocket</label>
-                                    <select id="mobile_pocket">
-                                        <option value="">No</option>
-                                        <option>Yes</option>
+                                    <select id="mobile_pocket" style="width:100%;">
+                                        <option value="NO">No</option>
+                                        <option value="YES">Yes</option>
                                     </select>
                                 </div>
-                                <div class="field">
+                                <div class="field" style="max-width: 110px;">
                                     <label>Watch Pocket</label>
-                                    <select id="watch_pocket">
-                                        <option value="">No</option>
-                                        <option>Yes</option>
+                                    <select id="watch_pocket" style="width:100%;">
+                                        <option value="NO">No</option>
+                                        <option value="YES">Yes</option>
                                     </select>
                                 </div>
                             </div>
                         </div>
 
                         <!-- NOTES -->
-                        <div style="margin-top: 15px;">
-                            <label style="font-size: 11px; color: #888; font-weight: 500; margin-bottom: 5px; display: block;">Specific Notes</label>
-                            <textarea id="notes" placeholder="Special instructions..."></textarea>
+                        <div style="margin-top: 10px;">
+                            <label style="font-size: 11px; color: #888; font-weight: 500; margin-bottom: 4px; display: block;">Specific Notes</label>
+                            <textarea id="notes" placeholder="Special instructions..." style="height: 60px; resize: none; max-width: 400px; width: 100%;"></textarea>
                         </div>
 
-                        <div id="measurementStatus" style="font-weight: 600; font-size: 13px;"></div>
+                        <div id="measurementStatus" style="display: none;"></div>
                     </div>
                 </div>
 
@@ -311,27 +344,31 @@
                 <div class="card-title" style="display:flex; justify-content: space-between; align-items: center;">
                     Order Repository
                     <div style="display: flex; align-items: center; gap: 15px;">
-                        <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; margin: 0;">
-                            <input type="checkbox" id="overdueFilterToggle" onchange="loadHistory()" style="width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #000;">
-                            <span style="font-weight: 600; font-size: 11px; color: #000;">⚠️ OVERDUE ONLY</span>
-                        </label>
-                        <input type="text" id="orderSearch" placeholder="Search Bill / Name / Phone" style="width: 200px; font-size: 12px; height: 32px; padding: 0 10px; border: 1.5px solid #000 !important; font-weight: 600;" onkeyup="searchOrders()">
+                        <select id="statusFilter" onchange="loadHistory()" style="font-size: 12px; height: 32px; padding: 0 10px; border: 1.5px solid #000; font-weight: 600; border-radius: 4px; cursor: pointer;">
+                            <option value="ALL">All Orders</option>
+                            <option value="PENDING">Pending Delivery</option>
+                            <option value="DELIVERED">Delivered</option>
+                            <option value="OVERDUE">⚠️ Overdue</option>
+                        </select>
+                        <input type="text" id="orderSearch" placeholder="Search Bill / Name / Phone" style="width: 200px; font-size: 12px; height: 32px; padding: 0 10px; border: 1.5px solid #000 !important; font-weight: 600;" onkeyup="loadHistory()">
                     </div>
                 </div>
                 <div class="card">
-                    <table id="historyTable">
-                        <thead>
-                            <tr>
-                                <th>Bill #</th>
-                                <th>Name</th>
-                                <th>Delivery</th>
-                                <th>Total</th>
-                                <th>Status</th>
-                                <th style="text-align: right;">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="historyBody"></tbody>
-                    </table>
+                    <div class="table-scrollview">
+                        <table id="historyTable">
+                            <thead>
+                                <tr>
+                                    <th>Bill #</th>
+                                    <th>Name</th>
+                                    <th>Delivery</th>
+                                    <th>Total</th>
+                                    <th>Status</th>
+                                    <th style="text-align: right;">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody"></tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
 
@@ -342,17 +379,19 @@
                     <input type="text" id="customerSearch" placeholder="Search Name / Phone" style="width: 250px; font-size: 13px; height: 32px; padding: 0 10px;" onkeyup="searchCustomers()">
                 </div>
                 <div class="card">
-                    <table id="customersTable">
-                        <thead>
-                            <tr>
-                                <th>Name</th>
-                                <th>Phone</th>
-                                <th>Added Date</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody id="customersBody"></tbody>
-                    </table>
+                    <div class="table-scrollview">
+                        <table id="customersTable">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Phone</th>
+                                    <th>Added Date</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="customersBody"></tbody>
+                        </table>
+                    </div>
                 </div>
             </section>
 
@@ -386,10 +425,43 @@
         </main>
     </div>
 
-    <!-- STATUS OVERLAY -->
-    <div id="statusOverlay" class="hidden">
-        <span id="statusIcon">🔔</span>
-        <span id="statusMessage">Message here</span>
+    <!-- ACTIVATION MODAL -->
+    <div id="activationOverlay" class="modal-overlay hidden" style="z-index: 99999; background: #fff; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center;">
+        <div style="max-width: 450px; padding: 40px; border: 1.5px solid #000; border-radius: 20px; background: #fff;">
+            <div style="font-size: 60px; margin-bottom: 20px;">🔒</div>
+            <h1 style="font-weight: 900; margin-bottom: 10px;">Activation Required</h1>
+            <p style="color: #64748b; margin-bottom: 30px; line-height: 1.5;">Please contact **Croma Tailors** to activate your license. Send the Request Code below to receive your key.</p>
+            
+            <div style="background: #f1f5f9; padding: 15px; border-radius: 12px; margin-bottom: 30px;">
+                <div style="font-size: 10px; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 5px;">Request Code</div>
+                <div id="requestCodeDisplay" style="font-family: monospace; font-size: 14px; font-weight: 900; color: #000; letter-spacing: 1px;">XXXX-XXXX-XXXX-XXXX</div>
+            </div>
+
+            <div class="field" style="margin-bottom: 20px; text-align: left;">
+                <label style="font-weight: 800; font-size: 12px;">Enter Activation Key</label>
+                <input type="text" id="activationKeyInput" placeholder="XXXX-XXXX-XXXX-XXXX" style="height: 50px; font-size: 18px; text-align: center; border: 2px solid #000; font-family: monospace;">
+            </div>
+
+            <button class="primary" onclick="submitActivation()" style="width: 100%; height: 50px; background: #000; color: #fff; font-weight: 800; border-radius: 12px;">ACTIVATE LICENSE</button>
+            <p style="margin-top: 20px; font-size: 11px; color: #94a3b8;">CROMA TAILORS - Professional Suite v1.0.0</p>
+        </div>
+    </div>
+
+    <!-- SUCCESS MODAL -->
+    <div id="successModal" class="modal-overlay hidden" style="z-index: 20000; background: rgba(0,0,0,0.4); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);">
+        <div class="modal-content fade-in" style="max-width: 340px; text-align: center; padding: 25px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.3); background: rgba(255,255,255,0.95);">
+            <div style="width: 60px; height: 60px; background: #ecfdf5; color: #10b981; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; font-size: 32px; box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.2);">
+                <span class="material-symbols-outlined" style="font-size: 36px;">check_circle</span>
+            </div>
+            <h2 id="successTitle" style="margin: 0; font-size: 19px; font-weight: 800; color: #1e293b;">Order Saved!</h2>
+            <p id="successMsg" style="margin: 8px 0 25px; color: #64748b; font-size: 13px; line-height: 1.4;">Your order has been recorded successfully. You can now print the measurement slip.</p>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+                <button class="primary" onclick="confirmSuccessPrint()" style="width: 100%; height: 44px; font-size: 14px; font-weight: 700; background: #10b981; border: none; border-radius: 10px; cursor: pointer; color: white; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: 0 4px 14px 0 rgba(16, 185, 129, 0.39);">
+                    <span class="material-symbols-outlined" style="font-size: 20px;">print</span> PRINT SLIP
+                </button>
+                <button class="secondary" onclick="closeSuccessModal()" style="width: 100%; height: 36px; border: none; background: transparent; color: #94a3b8; font-weight: 600; font-size: 12px; cursor: pointer;">Skip</button>
+            </div>
+        </div>
     </div>
 
     <!-- PRINT TEMPLATE -->
@@ -443,6 +515,156 @@
                 <button id="modalActionBtn" class="primary" onclick="submitDelivery()">✅ Confirm Delivery</button>
             </div>
         </div>
+    </div>
+
+    <!-- CUSTOMER HISTORY MODAL -->
+    <div id="customerHistoryModal" class="modal-overlay hidden">
+        <div class="modal-card" style="max-width: 800px; width: 90%; height: 80vh; display: flex; flex-direction: column;">
+            <div class="modal-header" style="background: #fff; color: #000; border-bottom: 1px solid var(--border); padding: 15px 20px;">
+                <div>
+                    <h2 style="font-size: 16px; font-weight: 800; color: #000;">👥 Customer Order History</h2>
+                    <p id="historyCustomerName" style="margin: 2px 0 0 0; font-size: 12px; color: var(--text-secondary);"></p>
+                </div>
+                <button class="close-btn" onclick="closeHistoryModal()" style="color: #000; font-size: 20px;">&times;</button>
+            </div>
+            <div class="modal-body custom-scrollbar" style="overflow-y: auto; flex-grow: 1; padding: 20px; background: #f8fafc;">
+                <!-- Summary Stats -->
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                    <div style="background: #fff; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Total Orders</div>
+                        <div id="hist-total-orders" style="font-size: 20px; font-weight: 900; color: #000;">0</div>
+                    </div>
+                    <div style="background: #fff; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Total Spent</div>
+                        <div id="hist-total-spent" style="font-size: 20px; font-weight: 900; color: #000;">₹ 0</div>
+                    </div>
+                    <div style="background: #fff; padding: 12px; border: 1px solid var(--border); border-radius: 8px; text-align: center;">
+                        <div style="font-size: 10px; font-weight: 700; color: #64748b; text-transform: uppercase;">Pending Balance</div>
+                        <div id="hist-total-balance" style="font-size: 20px; font-weight: 900; color: #ef4444;">₹ 0</div>
+                    </div>
+                </div>
+
+                <!-- History Table -->
+                <div class="table-scrollview" style="height: auto; max-height: none; border: 1px solid var(--border); background: #fff;">
+                    <table style="width: 100%; border-collapse: collapse;">
+                        <thead style="position: sticky; top: 0; background: #f1f5f9; z-index: 10;">
+                            <tr>
+                                <th style="text-align: left; padding: 12px; font-size: 11px; font-weight: 800; border-bottom: 1px solid var(--border);">DATE</th>
+                                <th style="text-align: left; padding: 12px; font-size: 11px; font-weight: 800; border-bottom: 1px solid var(--border);">BILL #</th>
+                                <th style="text-align: left; padding: 12px; font-size: 11px; font-weight: 800; border-bottom: 1px solid var(--border);">ITEMS</th>
+                                <th style="text-align: left; padding: 12px; font-size: 11px; font-weight: 800; border-bottom: 1px solid var(--border);">AMOUNT</th>
+                                <th style="text-align: left; padding: 12px; font-size: 11px; font-weight: 800; border-bottom: 1px solid var(--border);">STATUS</th>
+                            </tr>
+                        </thead>
+                        <tbody id="historyListBody">
+                            <!-- Injected by JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer" style="background: #fff; border-top: 1px solid var(--border); padding: 15px 20px; display: flex; justify-content: flex-end;">
+                <button class="secondary" onclick="closeHistoryModal()" style="border: 1px solid var(--border); font-size: 13px;">Close History</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- EDIT ORDER MODAL -->
+    <div id="editOrderModal" class="modal-overlay hidden">
+        <div class="modal-card" style="max-width: 900px; width: 95%; height: 90vh; display: flex; flex-direction: column;">
+            <div class="modal-header" style="background: #fff; color: #000; border-bottom: 1px solid var(--border); padding: 12px 20px;">
+                <h2 id="editModalTitle" style="font-size: 16px; font-weight: 800; color: #000;">✏️ Edit Order & Measurements</h2>
+                <button class="close-btn" onclick="closeEditModal()" style="color: #000; font-size: 20px;">&times;</button>
+            </div>
+            <div class="modal-body custom-scrollbar" style="overflow-y: auto; flex-grow: 1; padding: 25px; background: #f8fafc;">
+                <div id="editModalContent">
+                    <!-- Cloned/Dynamic Content here -->
+                    <div class="card" style="border: 1px solid var(--border);">
+                        <div class="card-title" style="font-size: 14px;">Bill & Customer Information</div>
+                        <div class="row">
+                            <div class="field"><label>Bill Number</label><input type="text" id="edit-billNumber"></div>
+                            <div class="field"><label>Order Date</label><input type="date" id="edit-givenDate"></div>
+                            <div class="field"><label>Delivery Date</label><input type="date" id="edit-deliveryDate"></div>
+                        </div>
+                        <div class="row">
+                            <div class="field"><label>Customer Name</label><input type="text" id="edit-name"></div>
+                            <div class="field"><label>Phone Number</label><input type="text" id="edit-phone"></div>
+                        </div>
+                    </div>
+
+                    <div class="card" style="border: 1px solid var(--border);">
+                        <div class="card-title" style="font-size: 14px;">Measurements
+                            <select id="edit-measurementType" onchange="toggleEditMeasurementType()" style="width: 120px; height: 30px; font-size: 12px; margin-left: 10px; border: 1px solid var(--border);">
+                                <option value="shirt">Shirt</option>
+                                <option value="pant">Pant</option>
+                            </select>
+                        </div>
+                        
+                        <div id="edit-shirtSection" class="measurements">
+                            <div class="row">
+                                <div class="field"><label>Length (")</label><input id="edit-length"></div>
+                                <div class="field"><label>Correct Chest</label><input id="edit-chest"></div>
+                                <div class="field"><label>Hip round</label><input id="edit-hip"></div>
+                                <div class="field"><label>Seat round</label><input id="edit-seat"></div>
+                                <div class="field"><label>Shoulder (")</label><input id="edit-shoulder"></div>
+                                <div class="field"><label>Sleeve height</label><input id="edit-sleeve_height"></div>
+                            </div>
+                            <div class="row">
+                                <div class="field"><label>Bicep round</label><input id="edit-bicep_round"></div>
+                                <div class="field"><label>Cuff round finish</label><input id="edit-cuff_round_finish"></div>
+                                <div class="field"><label>Neck (")</label><input id="edit-neck"></div>
+                                <div class="field"><label>Cuff Ht (")</label><input id="edit-cuff_height"></div>
+                                <div class="field"><label>Fit Style</label><select id="edit-fit_style"><option>Regular</option><option>Slim</option></select></div>
+                                <div class="field"><label>Front Patti</label><select id="edit-front_patti_style"><option>Ordinary</option><option>Out Patti</option><option>In Patti</option></select></div>
+                            </div>
+                            <div class="row">
+                                <div class="field"><label>Bottom Style</label><select id="edit-apple_cut"><option value="NO">Straight</option><option value="YES">Apple Cut</option></select></div>
+                                <div class="field"><label>Chest (Ready/")</label><input id="edit-chest_correct"></div>
+                                <div class="field"><label>Hip (Ready/")</label><input id="edit-hip_round"></div>
+                                <div class="field"><label>Seat (Ready/")</label><input id="edit-seat_round"></div>
+                            </div>
+                        </div>
+
+                        <div id="edit-pantSection" class="measurements" style="display:none;">
+                            <div class="row">
+                                <div class="field"><label>Height (")</label><input id="edit-height"></div>
+                                <div class="field"><label>Waist (")</label><input id="edit-waist"></div>
+                                <div class="field"><label>Seat (")</label><input id="edit-seat_pant"></div>
+                                <div class="field"><label>Thigh (")</label><input id="edit-thigh"></div>
+                                <div class="field"><label>Knee loose</label><input id="edit-knee_loose"></div>
+                                <div class="field"><label>Bottom loose</label><input id="edit-bottom_loose"></div>
+                            </div>
+                            <div class="row">
+                                <div class="field"><label>Zip length</label><input id="edit-zip_length"></div>
+                                <div class="field"><label>In Seam (")</label><input id="edit-in_seam"></div>
+                                <div class="field"><label>Pant Type</label><select id="edit-pant_type"><option>Formal</option><option>Jeans</option></select></div>
+                                <div class="field"><label>Pocket</label><select id="edit-pocket_type"><option>Cross</option><option>Straight</option></select></div>
+                                <div class="field"><label>Back Pkt</label><select id="edit-back_pocket"><option>1</option><option>2</option></select></div>
+                            </div>
+                            <div class="row">
+                                <div class="field"><label>Mobile Pkt</label><select id="edit-mobile_pocket"><option value="NO">No</option><option value="YES">Yes</option></select></div>
+                                <div class="field"><label>Watch Pkt</label><select id="edit-watch_pocket"><option value="NO">No</option><option value="YES">Yes</option></select></div>
+                            </div>
+                        </div>
+
+                        <div style="margin-top: 15px;">
+                            <label style="font-size: 12px;">Special Instructions</label>
+                            <textarea id="edit-notes" style="height: 80px; border: 1px solid var(--border);"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="background: #fff; border-top: 1px solid var(--border); padding: 20px;">
+                <button class="secondary" onclick="closeEditModal()" style="border: 1px solid var(--border); font-size: 13px;">Discard Changes</button>
+                <button class="primary" onclick="updateOrderFromModal()" style="background: #22c55e; width: 200px; font-size: 13px;">✅ SAVE UPDATES</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODERN TOAST NOTIFICATIONS -->
+    <div id="statusOverlay" class="hidden">
+        <div id="statusIcon"></div>
+        <div id="statusMessage"></div>
+        <div id="statusProgress" class="toast-progress"></div>
     </div>
 
     <script src="renderer.js"></script>

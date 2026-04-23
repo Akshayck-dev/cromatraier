@@ -23,7 +23,10 @@
       "output": "dist"
     },
     "files": [
-      "**/*"
+      "**/*",
+      "!KEY_GENERATOR.html",
+      "!electron_data/**/*",
+      "!dist/**/*"
     ],
     "win": {
       "target": "nsis",

@@ -162,29 +162,48 @@ function initAutoInseam() {
 // --- MEASUREMENT LOGIC (Dual-Table System) ---
 
 function loadMeasurements(customerId) {
-    let shirt = undefined;
-    let pant = undefined;
-
-    const done = () => {
-        // Only update UI once both calls have responded
-        if (shirt !== undefined && pant !== undefined) {
-            clearMeasurementUI();
-            if (shirt) fillFields(shirt);
-            if (pant) fillFields(pant);
-            highlightMissing();
-            updateStatus();
-            showStatus("Customer Measurements Loaded", "📏");
+    // 1. Try to find the MOST RECENT per-order measurement snapshot
+    db.get(`
+        SELECT om.* FROM order_measurements om 
+        JOIN orders o ON om.order_id = o.id 
+        WHERE o.customer_id = ? 
+        ORDER BY o.id DESC LIMIT 1
+    `, [customerId], (err, row) => {
+        if (!err && row) {
+            try {
+                const shirt = JSON.parse(row.shirt_data || "{}");
+                const pant = JSON.parse(row.pant_data || "{}");
+                clearMeasurementUI();
+                fillFields(shirt);
+                fillFields(pant);
+                showStatus("Latest Order Measurements Loaded", "📏");
+                return;
+            } catch (e) {
+                console.error("JSON parse error in loadMeasurements:", e);
+            }
         }
-    };
 
-    db.get(`SELECT * FROM shirt_measurements WHERE customer_id = ?`, [customerId], (err, s) => {
-        shirt = s || null;
-        done();
-    });
+        // 2. FALLBACK to specialized tables if no per-order snapshot exists
+        let shirt = undefined;
+        let pant = undefined;
+        const done = () => {
+            if (shirt !== undefined && pant !== undefined) {
+                clearMeasurementUI();
+                if (shirt) fillFields(shirt);
+                if (pant) fillFields(pant);
+                showStatus("Legacy Measurements Loaded", "📏");
+            }
+        };
 
-    db.get(`SELECT * FROM pant_measurements WHERE customer_id = ?`, [customerId], (err, p) => {
-        pant = p || null;
-        done();
+        db.get(`SELECT * FROM shirt_measurements WHERE customer_id = ?`, [customerId], (err, s) => {
+            shirt = s || null;
+            done();
+        });
+
+        db.get(`SELECT * FROM pant_measurements WHERE customer_id = ?`, [customerId], (err, p) => {
+            pant = p || null;
+            done();
+        });
     });
 }
 
@@ -236,10 +255,24 @@ function collectMeasurements() {
     return data;
 }
 
-async function saveMeasurementsAtomic(customerId) {
+async function saveMeasurementsAtomic(orderId) {
     const m = collectMeasurements();
 
-    // SHIRT UPSERT - Covers all new dynamic fields
+    // 1. SAVE NEW JSON SNAPSHOT (Per-Order)
+    await db.run(`
+        INSERT INTO order_measurements (order_id, shirt_data, pant_data)
+        VALUES (?, ?, ?)
+        ON CONFLICT(order_id) DO UPDATE SET
+            shirt_data=excluded.shirt_data, pant_data=excluded.pant_data
+    `, [orderId, JSON.stringify(m), JSON.stringify(m)]);
+
+    // 2. LEGACY SUPPORT: Update customer-level specialized tables (optional but good for history)
+    // Get customer_id for the order
+    const order = await db.get("SELECT customer_id FROM orders WHERE id = ?", [orderId]);
+    if (!order) return;
+    const customerId = order.customer_id;
+
+    // SHIRT UPSERT 
     const shirtSql = `
         INSERT INTO shirt_measurements (
             customer_id, length, chest, chest_correct, hip, hip_round, seat, seat_round, shoulder, 
@@ -261,7 +294,7 @@ async function saveMeasurementsAtomic(customerId) {
         m.fit_style, m.front_patti_style, m.apple_cut
     ];
 
-    // PANT UPSERT - Covers all new dynamic fields
+    // PANT UPSERT 
     const pantSql = `
         INSERT INTO pant_measurements (
             customer_id, height, waist, seat_pant, thigh, knee_loose, bottom_loose, 
@@ -694,7 +727,12 @@ function addItem() {
     orderItems.push({ type, qty, price, total: qty * price });
     renderOrderItems();
 
-    // Reset inputs but keep focus
+    // Auto-switch measurement tab to match the item added
+    const mType = document.getElementById('measurementType');
+    if (mType) {
+        mType.value = type.toLowerCase();
+        toggleMeasurementType();
+    }
     document.getElementById('qty').value = 1;
     document.getElementById('price').value = 0;
     document.getElementById('itemType').focus();
@@ -759,26 +797,45 @@ async function saveOrderFinal() {
 
         const { orderId, customerId } = await saveDataAtomic();
 
-        // 3. Save Measurements
+        // 3. Save Measurements (Per-Order snapshot)
         try {
-            await saveMeasurementsAtomic(customerId);
+            await saveMeasurementsAtomic(orderId);
         } catch (mErr) {
             console.error("Measurement save error:", mErr);
             showStatus("Order saved, but measurements failed!", "⚠️");
         }
 
-        // Set data for the success modal print button
-        pendingPrintData = null; // null triggers printMeasurements() which reads from main form
+        // 1. Capture print flags BEFORE clearing order items
+        const itemTypes = orderItems.map(i => (i.type || "").toLowerCase());
+        const snapshotFlags = {
+            shirt: itemTypes.some(t => t.includes('shirt') || t.includes('suit')),
+            pant: itemTypes.some(t => t.includes('pant') || t.includes('suit'))
+        };
 
-        // Update Title for Edit/New
-        document.getElementById('successTitle').innerText = editingOrderId ? "Order Updated!" : "Order Saved!";
-        document.getElementById('successMsg').innerText = `Order #${document.getElementById('billNumber').value} has been ${editingOrderId ? 'updated' : 'added'} successfully.`;
+        // 2. Set data for the success modal print button
+        pendingPrintData = {
+            info: {
+                name: document.getElementById('name').value,
+                phone: document.getElementById('phone').value,
+                bill_number: document.getElementById('billNumber').value,
+                order_date: document.getElementById('givenDate').value,
+                delivery_date: document.getElementById('deliveryDate').value,
+                notes: document.getElementById('notes').value
+            },
+            data: collectMeasurements(),
+            flags: snapshotFlags
+        };
 
-        // Show Success Modal
+        // 3. Show Success Modal
         document.getElementById('successModal').classList.remove('hidden');
+        
+        // 4. CRITICAL: Clear order items immediately after save to prevent carry-over
+        orderItems = [];
+        renderOrderItems();
+        
         backupDB();
         loadDashboardStats();
-        loadOrders();
+        loadHistory();
 
     } catch (err) {
         console.error("CRITICAL SAVE ERROR:", err);
@@ -792,7 +849,7 @@ async function saveOrderFinal() {
 
 function confirmSuccessPrint() {
     if (pendingPrintData) {
-        generateMeasurementSlip(pendingPrintData.info, pendingPrintData.data);
+        generateMeasurementSlip(pendingPrintData.info, pendingPrintData.data, pendingPrintData.flags);
         pendingPrintData = null;
     } else {
         printMeasurements();
@@ -941,9 +998,65 @@ function editOrder(oid) {
         document.getElementById('editOrderModal').classList.remove('hidden');
         editingOrderId = oid;
 
+        // Load Items into Modal
+        loadEditItems(oid);
+
         showStatus("Editing Order #" + order.bill_number, "✏️");
     });
 }
+
+function loadEditItems(oid) {
+    db.all("SELECT * FROM order_items WHERE order_id = ?", [oid], (err, items) => {
+        const list = document.getElementById('edit-itemsList');
+        let total = 0;
+        list.innerHTML = (items || []).map((item, idx) => {
+            total += (item.amount || 0);
+            return `
+                <div class="row" style="margin-bottom: 5px; background: #fff; padding: 10px; border-radius: 4px; border: 1px solid #eee; display: flex; align-items: center; gap: 15px;">
+                    <div class="field" style="flex: 2;">
+                        <label style="font-size: 11px;">Item Type</label>
+                        <select data-item-id="${item.id}" class="edit-item-type-select" style="height: 35px; border: 1px solid #ddd; padding: 0 10px;">
+                            <option value="Shirt" ${item.item_type === 'Shirt' ? 'selected' : ''}>Shirt</option>
+                            <option value="Pant" ${item.item_type === 'Pant' ? 'selected' : ''}>Pant</option>
+                            <option value="Suit" ${item.item_type === 'Suit' ? 'selected' : ''}>Suit</option>
+                        </select>
+                    </div>
+                    <div class="field" style="flex: 1;">
+                        <label style="font-size: 11px;">Qty</label>
+                        <input type="number" data-qty-id="${item.id}" class="edit-item-qty-input" value="${item.quantity}" style="height: 35px; border: 1px solid #ddd; padding: 0 10px;">
+                    </div>
+                    <div class="field" style="flex: 1;">
+                        <label style="font-size: 11px;">Price (₹)</label>
+                        <input type="number" data-price-id="${item.id}" class="edit-item-price-input" value="${item.price}" style="height: 35px; border: 1px solid #ddd; padding: 0 10px;">
+                    </div>
+                    <button class="secondary" onclick="removeItemFromExistingOrder(${item.id})" style="height: 35px; color: #ef4444; border-color: #ef4444; margin-top: 20px;">Remove</button>
+                </div>
+            `;
+        }).join('');
+        document.getElementById('edit-itemsTotal').innerText = `Total: ₹ ${total}`;
+    });
+}
+
+window.addItemToExistingOrder = function() {
+    if (!editingOrderId) return;
+    const type = document.getElementById('edit-newItemType').value;
+    db.run("INSERT INTO order_items (order_id, item_type, quantity, price, amount) VALUES (?, ?, 1, 0, 0)", [editingOrderId, type], (err) => {
+        if (!err) {
+            loadEditItems(editingOrderId);
+            showStatus("Item added to order", "✅");
+        }
+    });
+};
+
+window.removeItemFromExistingOrder = function(itemId) {
+    if (!confirm("Remove this item?")) return;
+    db.run("DELETE FROM order_items WHERE id = ?", [itemId], (err) => {
+        if (!err) {
+            loadEditItems(editingOrderId);
+            showStatus("Item removed", "🗑️");
+        }
+    });
+};
 
 function loadMeasurementsIntoModal(customerId) {
     let shirt = undefined;
@@ -1030,30 +1143,62 @@ function updateOrderFromModal() {
                              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(customer_id) DO UPDATE SET height=excluded.height, waist=excluded.waist, seat_pant=excluded.seat_pant, thigh=excluded.thigh, knee_loose=excluded.knee_loose, bottom_loose=excluded.bottom_loose, zip_length=excluded.zip_length, in_seam=excluded.in_seam, pant_type=excluded.pant_type, pocket_type=excluded.pocket_type, back_pocket=excluded.back_pocket, mobile_pocket=excluded.mobile_pocket, watch_pocket=excluded.watch_pocket`;
             const pantParams = [cid, m.height, m.waist, m.seat_pant, m.thigh, m.knee_loose, m.bottom_loose, m.zip_length, m.in_seam, m.pant_type, m.pocket_type, m.back_pocket, m.mobile_pocket, m.watch_pocket];
 
-            db.serialize(() => {
+            db.serialize(async () => {
                 db.run(shirtSql, shirtParams);
-                db.run(pantSql, pantParams, (err) => {
-                    if (!err) {
-                        // Store data for the success modal print button
-                        pendingPrintData = {
-                            info: {
-                                bill_number: m.billNumber,
-                                name: m.name,
-                                order_date: m.givenDate,
-                                delivery_date: m.deliveryDate,
-                                notes: m.notes
-                            },
-                            data: m
-                        };
+                db.run(pantSql, pantParams);
+                
+                // Update Order Snapshot
+                db.run(`
+                    INSERT INTO order_measurements (order_id, shirt_data, pant_data)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT(order_id) DO UPDATE SET
+                        shirt_data=excluded.shirt_data, pant_data=excluded.pant_data
+                `, [oid, JSON.stringify(m), JSON.stringify(m)]);
 
-                        // Show Custom Success Modal
-                        document.getElementById('successTitle').innerText = "Order Updated!";
-                        document.getElementById('successMsg').innerText = `Order #${m.billNumber} has been updated successfully.`;
-                        document.getElementById('successModal').classList.remove('hidden');
+                // 4. Update Order Items (Type & Qty)
+                const itemSelects = document.querySelectorAll('.edit-item-type-select');
+                let totalOrderAmount = 0;
+                for (const sel of itemSelects) {
+                    const itemId = sel.getAttribute('data-item-id');
+                    const newType = sel.value;
+                    const newQty = parseInt(document.querySelector(`[data-qty-id="${itemId}"]`)?.value) || 1;
+                    const newPrice = parseFloat(document.querySelector(`[data-price-id="${itemId}"]`)?.value) || 0;
+                    const newAmount = newQty * newPrice;
+                    totalOrderAmount += newAmount;
+                    await db.run("UPDATE order_items SET item_type = ?, quantity = ?, price = ?, amount = ? WHERE id = ?", [newType, newQty, newPrice, newAmount, itemId]);
+                }
 
-                        closeEditModal();
-                        loadHistory(); // Refresh history table
-                    }
+                // Update the order's total amount in the main table
+                await db.run("UPDATE orders SET total = ?, balance = total - advance WHERE id = ?", [totalOrderAmount, oid]);
+
+                // 5. Fetch items for print flags (Re-fetch to get updated values)
+                db.all("SELECT item_type FROM order_items WHERE order_id = ?", [oid], (iErr, items) => {
+                    const itemTypes = (items || []).map(i => (i.item_type || "").toLowerCase());
+                    const snapshotFlags = {
+                        shirt: itemTypes.some(t => t.includes('shirt') || t.includes('suit')),
+                        pant: itemTypes.some(t => t.includes('pant') || t.includes('suit'))
+                    };
+
+                    pendingPrintData = {
+                        info: {
+                            bill_number: m.billNumber,
+                            name: m.name,
+                            phone: m.phone,
+                            order_date: m.givenDate,
+                            delivery_date: m.deliveryDate,
+                            notes: m.notes
+                        },
+                        data: m,
+                        flags: snapshotFlags
+                    };
+
+                    // Show Custom Success Modal
+                    document.getElementById('successTitle').innerText = "Order Updated!";
+                    document.getElementById('successMsg').innerText = `Order #${m.billNumber} has been updated successfully.`;
+                    document.getElementById('successModal').classList.remove('hidden');
+
+                    closeEditModal();
+                    loadHistory(); // Refresh history table
                 });
             });
         });
@@ -1074,8 +1219,9 @@ function loadHistory() {
 
     let query = `
         SELECT o.*, c.name, c.phone,
-        (SELECT COUNT(*) FROM shirt_measurements s WHERE s.customer_id = o.customer_id) as has_shirt,
-        (SELECT COUNT(*) FROM pant_measurements p WHERE p.customer_id = o.customer_id) as has_pant
+        (SELECT COUNT(*) FROM shirt_measurements s WHERE s.customer_id = o.customer_id) as legacy_shirt,
+        (SELECT COUNT(*) FROM pant_measurements p WHERE p.customer_id = o.customer_id) as legacy_pant,
+        (SELECT COUNT(*) FROM order_measurements om WHERE om.order_id = o.id) as has_order_meas
         FROM orders o 
         JOIN customers c ON o.customer_id = c.id
         WHERE 1=1
@@ -1130,7 +1276,7 @@ function renderHistoryRows(rows) {
             }
                     <button class="secondary" style="height: 28px; padding: 0 8px;" onclick="editOrder(${r.id})">Edit</button>
                     <button class="secondary" style="height: 28px; padding: 0 8px;" onclick="printBillFromData('${r.bill_number}')">Bill</button>
-                    ${(r.has_shirt > 0 || r.has_pant > 0)
+                    ${(r.has_order_meas > 0 || r.legacy_shirt > 0 || r.legacy_pant > 0)
                 ? `<button class="secondary" style="height: 28px; padding: 0 8px; border-color: #6366f1; color: #6366f1;" onclick="printOrderMeasurements(${r.id})">Meas</button>`
                 : ''
             }
@@ -1891,45 +2037,80 @@ function printMeasurements() {
         delivery_date: document.getElementById("deliveryDate")?.value || "N/A",
         notes: document.getElementById("notes")?.value || ""
     };
-    generateMeasurementSlip(customerInfo, data);
+
+    // Determine what to print based on items currently in the list
+    const itemTypes = orderItems.map(i => (i.type || "").toLowerCase());
+    const printFlags = {
+        shirt: itemTypes.some(t => t.includes('shirt') || t.includes('suit')),
+        pant: itemTypes.some(t => t.includes('pant') || t.includes('suit'))
+    };
+
+    generateMeasurementSlip(customerInfo, data, printFlags);
 }
 
 function printOrderMeasurements(orderId) {
     db.get("SELECT o.*, c.name, c.phone FROM orders o JOIN customers c ON o.customer_id = c.id WHERE o.id = ?", [orderId], (err, order) => {
         if (err || !order) return;
 
-        let shirtData = null;
-        let pantData = null;
+        db.all("SELECT item_type FROM order_items WHERE order_id = ?", [orderId], (err, items) => {
+            if (err) return;
 
-        const checkDone = () => {
-            if (shirtData !== null && pantData !== null) {
-                // Map database fields to template expected fields
+            db.get("SELECT * FROM order_measurements WHERE order_id = ?", [orderId], (err, om) => {
+                let data = {};
+                if (om) {
+                    try {
+                        const shirt = JSON.parse(om.shirt_data || "{}");
+                        const pant = JSON.parse(om.pant_data || "{}");
+                        data = { ...shirt, ...pant };
+                    } catch (e) {
+                        console.error("JSON parse error:", e);
+                    }
+                }
+
                 const printInfo = {
                     ...order,
-                    order_date: order.given_date, // Map given_date to order_date
+                    order_date: order.given_date,
                     delivery_date: order.delivery_date
                 };
 
-                const combinedData = { ...shirtData, ...pantData };
-                generateMeasurementSlip(printInfo, combinedData);
-            }
-        };
+                // Determine what to print based on order items
+                const itemTypes = (items || []).map(i => (i.item_type || "").toLowerCase());
+                const printFlags = {
+                    shirt: itemTypes.some(t => t.includes('shirt') || t.includes('suit')),
+                    pant: itemTypes.some(t => t.includes('pant') || t.includes('suit'))
+                };
 
-        db.get("SELECT * FROM shirt_measurements WHERE customer_id = ?", [order.customer_id], (err, s) => {
-            shirtData = s || {};
-            checkDone();
-        });
-
-        db.get("SELECT * FROM pant_measurements WHERE customer_id = ?", [order.customer_id], (err, p) => {
-            pantData = p || {};
-            checkDone();
+                generateMeasurementSlip(printInfo, data, printFlags);
+            });
         });
     });
 }
 
-function generateMeasurementSlip(customerInfo, data) {
-    const hasShirt = data.length || data.chest_correct || data.hip_round;
-    const hasPant = data.waist || data.height || data.thigh;
+function generateMeasurementSlip(customerInfo, data, printFlags = null) {
+    // 1. Data-based verification (Ensure we don't print totally blank pages)
+    const hasShirtData = !!(data.length || data.chest || data.chest_correct || data.shoulder || data.sleeve_height || data.neck);
+    const hasPantData = !!(data.height || data.waist || data.seat_pant || data.thigh || data.knee_loose || data.bottom_loose);
+
+    // 2. Final Visibility Logic
+    let showShirt = false;
+    let showPant = false;
+
+    if (printFlags) {
+        // If flags provided, respect them BUT only if there's actual data to print
+        showShirt = !!printFlags.shirt && hasShirtData;
+        showPant = !!printFlags.pant && hasPantData;
+        
+        // Fallback: If flags say BOTH but one has no data, still allow it IF it was a manual flag
+        // However, if NO flags are true (e.g. empty list), we use the data fallback below
+        if (!printFlags.shirt && !printFlags.pant) {
+            showShirt = hasShirtData;
+            showPant = hasPantData;
+        }
+    } else {
+        // Pure fallback for quick-print
+        showShirt = hasShirtData;
+        showPant = hasPantData;
+    }
 
     const htmlContent = `
     <!DOCTYPE html>
@@ -1937,18 +2118,14 @@ function generateMeasurementSlip(customerInfo, data) {
     <head>
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
         <style>
-            /* 1. Core print settings for A5 Portrait */
+            /* Core print settings for A5 Portrait */
             @page {
                 size: A5 portrait;
-                margin: 0mm 8mm 8mm 8mm; /* Remove top margin entirely */
+                margin: 0;
             }
 
             @media print {
-                /* Hide UI elements like buttons during print */
-                .no-print, #print-btn, .action-bar {
-                    display: none !important;
-                }
-
+                .no-print { display: none !important; }
                 body {
                     width: 148mm;
                     height: 210mm;
@@ -1957,7 +2134,6 @@ function generateMeasurementSlip(customerInfo, data) {
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
                     background-color: white;
-                    font-family: 'Inter', sans-serif;
                 }
             }
 
@@ -1966,17 +2142,6 @@ function generateMeasurementSlip(customerInfo, data) {
                 margin: 0;
                 padding: 0;
                 color: #000;
-            }
-
-        <style>
-            @page {
-                size: A5;
-                margin: 0;
-            }
-            body {
-                margin: 0;
-                padding: 0;
-                font-family: 'Inter', -apple-system, sans-serif;
                 background: #f4f4f4;
             }
             * { box-sizing: border-box; }
@@ -2149,7 +2314,7 @@ function generateMeasurementSlip(customerInfo, data) {
         </div>
         <div id="print-area">
             <!-- ================= SHIRT PAGE ================= -->
-            ${hasShirt ? `
+            ${showShirt ? `
             <div class="page">
                 <header class="header-box">
                     <h1>CROMA TAILORS</h1>
@@ -2197,9 +2362,9 @@ function generateMeasurementSlip(customerInfo, data) {
                         </div>
                     </div>
 
-                    <div style="margin-top: auto; display: flex; justify-content: flex-end; padding-top: 20px;">
+                    <div style="margin-top: 30px; display: flex; justify-content: flex-end; padding-top: 20px;">
                         <div style="text-align: center;">
-                            <div style="width: 150px; border-top: 1px solid #000; margin-top: 40px; font-size: 10px; font-weight: bold;">TAILOR SIGNATURE</div>
+                            <div style="width: 150px; border-top: 1px solid #000; margin-top: 20px; font-size: 10px; font-weight: bold;">TAILOR SIGNATURE</div>
                         </div>
                     </div>
                 </div>
@@ -2207,7 +2372,7 @@ function generateMeasurementSlip(customerInfo, data) {
             ` : ''}
 
             <!-- ================= PANT PAGE ================= -->
-            ${hasPant ? `
+            ${showPant ? `
             <div class="page">
                 <header class="header-box">
                     <h1>CROMA TAILORS</h1>
@@ -2255,9 +2420,9 @@ function generateMeasurementSlip(customerInfo, data) {
                         </div>
                     </div>
 
-                    <div style="margin-top: auto; display: flex; justify-content: flex-end; padding-top: 20px;">
+                    <div style="margin-top: 30px; display: flex; justify-content: flex-end; padding-top: 20px;">
                         <div style="text-align: center;">
-                            <div style="width: 150px; border-top: 1px solid #000; margin-top: 40px; font-size: 10px; font-weight: bold;">TAILOR SIGNATURE</div>
+                            <div style="width: 150px; border-top: 1px solid #000; margin-top: 20px; font-size: 10px; font-weight: bold;">TAILOR SIGNATURE</div>
                         </div>
                     </div>
                 </div>

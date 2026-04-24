@@ -200,6 +200,7 @@ async function initialize() {
         await run(`CREATE TABLE IF NOT EXISTS measurements (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER, type TEXT, length TEXT, chest TEXT, shoulder TEXT, sleeve TEXT, UNIQUE(customer_id, type), FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE CASCADE)`);
         await run(`CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, customer_id INTEGER, total REAL DEFAULT 0, FOREIGN KEY(customer_id) REFERENCES customers(id) ON DELETE CASCADE)`);
         await run(`CREATE TABLE IF NOT EXISTS order_items (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER, item_type TEXT, quantity INTEGER, price REAL, amount REAL, FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE)`);
+        await run(`CREATE TABLE IF NOT EXISTS order_measurements (order_id INTEGER PRIMARY KEY, shirt_data TEXT, pant_data TEXT, FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE)`);
         await run(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`);
         await run(`INSERT OR IGNORE INTO settings (key, value) VALUES ('bill_counter', '0')`);
         await run(`CREATE TABLE IF NOT EXISTS license (key TEXT, activated_at DATETIME)`);
